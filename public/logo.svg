@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a1628" />
+      <stop offset="55%" stop-color="#060c18" />
+      <stop offset="100%" stop-color="#0d1f3c" />
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="15" y1="15" x2="105" y2="105" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+    <linearGradient id="sweepGrad" x1="60" y1="60" x2="102" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.55" />
+    </linearGradient>
+    <linearGradient id="cloudGrad" x1="34" y1="44" x2="86" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="2.5" />
+
+  <!-- Outer & Mid Radar Rings -->
+  <circle cx="60" cy="60" r="44" stroke="#22d3ee" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="4 4" />
+  <circle cx="60" cy="60" r="32" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5" />
+  <circle cx="60" cy="60" r="19" stroke="#60a5fa" stroke-opacity="0.3" stroke-width="1.2" />
+
+  <!-- Crosshairs -->
+  <line x1="60" y1="12" x2="60" y2="108" stroke="#38bdf8" stroke-opacity="0.16" stroke-width="1" />
+  <line x1="12" y1="60" x2="108" y2="60" stroke="#38bdf8" stroke-opacity="0.16" stroke-width="1" />
+
+  <!-- Radar Cone Sweep -->
+  <path d="M60 60 L91 29 A44 44 0 0 1 104 60 Z" fill="url(#sweepGrad)" />
+  <line x1="60" y1="60" x2="92" y2="28" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round" />
+
+  <!-- Stylized Cloud Core -->
+  <path
+    d="M44 73H77C83.075 73 88 68.075 88 62C88 56.34 83.72 51.68 78.22 51.07C76.42 43.59 69.7 38 61.65 38C52.27 38 44.66 45.6 44.65 54.98C39.77 55.63 36 59.8 36 64.85C36 69.35 39.58 73 44 73Z"
+    fill="#0b192e"
+    fill-opacity="0.88"
+    stroke="url(#cloudGrad)"
+    stroke-width="2.8"
+    stroke-linejoin="round"
+  />
+
+  <!-- Telemetry Signal Nodes -->
+  <circle cx="60" cy="60" r="4.5" fill="#22d3ee" />
+  <circle cx="60" cy="60" r="8" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.5" />
+  <circle cx="88" cy="32" r="4" fill="#10b981" />
+  <circle cx="88" cy="32" r="7" stroke="#10b981" stroke-opacity="0.4" stroke-width="1.2" />
+  <circle cx="33" cy="39" r="3" fill="#38bdf8" />
+  <circle cx="82" cy="84" r="3" fill="#f59e0b" />
+</svg>

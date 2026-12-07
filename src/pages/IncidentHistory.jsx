@@ -1,0 +1,267 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
+import StatusBadge from '../components/StatusBadge.jsx';
+import Loading from '../components/Loading.jsx';
+import ErrorState from '../components/ErrorState.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import { monitoringApi } from '../services/api.js';
+import { useMonitoringResource } from '../hooks/useMonitoring.js';
+import { SEVERITY_META } from '../utils/statusHelper.js';
+import { formatDateTime, formatDuration } from '../utils/formatDate.js';
+
+export default function IncidentHistory() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [providerFilter, setProviderFilter] = useState('all');
+  const [severityFilter, setSeverityFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 6;
+
+  const fetchHistory = useCallback(async ({ signal }) => {
+    return monitoringApi.getIncidents({ signal });
+  }, []);
+
+  const { data: incidentsData, loading, error, retry } = useMonitoringResource(fetchHistory, []);
+  const incidents = incidentsData || [];
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, providerFilter, severityFilter, statusFilter]);
+
+  const providerOptions = useMemo(() => {
+    const map = new Map();
+    incidents.forEach((inc) => {
+      if (!map.has(inc.providerId)) map.set(inc.providerId, inc.providerName);
+    });
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [incidents]);
+
+  const filteredHistory = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return incidents.filter((inc) => {
+      const matchProvider = providerFilter === 'all' || inc.providerId === providerFilter;
+      const matchSeverity = severityFilter === 'all' || inc.severity === severityFilter;
+      const matchStatus =
+        statusFilter === 'all' ||
+        String(inc.status).toLowerCase() === statusFilter.toLowerCase();
+      const matchQuery =
+        !q ||
+        inc.id.toLowerCase().includes(q) ||
+        inc.title.toLowerCase().includes(q) ||
+        inc.providerName.toLowerCase().includes(q);
+      return matchProvider && matchSeverity && matchStatus && matchQuery;
+    });
+  }, [incidents, searchQuery, providerFilter, severityFilter, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredHistory.length / pageSize));
+  const paginatedRows = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredHistory.slice(start, start + pageSize);
+  }, [filteredHistory, currentPage]);
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setProviderFilter('all');
+    setSeverityFilter('all');
+    setStatusFilter('all');
+  };
+
+  if (loading && !incidentsData) {
+    return <Loading message="Đang tải nhật ký lịch sử sự cố (Incident History)..." />;
+  }
+
+  if (error && !incidentsData) {
+    return (
+      <ErrorState
+        title="Không thể tải lịch sử sự cố"
+        message={error}
+        onRetry={retry}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-100 flex items-center gap-2">
+            <History className="w-5 h-5 text-cyan-400" />
+            Incident History Log
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Tra cứu lịch sử sự cố Cloud &amp; SaaS, thời điểm bắt đầu, thời điểm khôi phục và tổng thời lượng.
+          </p>
+        </div>
+        <span className="text-xs font-mono text-slate-400 bg-noc-surface border border-noc-border px-3 py-1.5 rounded-lg">
+          Tổng cộng: {filteredHistory.length} bản ghi
+        </span>
+      </div>
+
+      {/* Search & Filters */}
+      <div className="noc-card bg-noc-surface border border-noc-border rounded-xl p-4 flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm theo Incident ID, tiêu đề sự cố hoặc tên nhà cung cấp..."
+            className="w-full bg-noc-panel border border-noc-border rounded-lg pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={providerFilter}
+            onChange={(e) => setProviderFilter(e.target.value)}
+            className="bg-noc-panel border border-noc-border rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="all">Tất cả Providers</option>
+            {providerOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+            className="bg-noc-panel border border-noc-border rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="all">Tất cả Severity</option>
+            {Object.values(SEVERITY_META).map((sev) => (
+              <option key={sev.key} value={sev.key}>
+                {sev.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="bg-noc-panel border border-noc-border rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="all">Mọi Status</option>
+            <option value="investigating">Investigating</option>
+            <option value="identified">Identified</option>
+            <option value="monitoring">Monitoring</option>
+            <option value="resolved">Resolved</option>
+          </select>
+
+          {(searchQuery ||
+            providerFilter !== 'all' ||
+            severityFilter !== 'all' ||
+            statusFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-noc-elevated border border-noc-border text-xs text-cyan-300"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Xóa lọc
+            </button>
+          )}
+        </div>
+      </div>
+
+      {filteredHistory.length === 0 ? (
+        <EmptyState
+          title="Không tìm thấy lịch sử sự cố"
+          description="Không có bản ghi sự cố nào khớp với điều kiện lọc hiện tại."
+          actionLabel="Đặt lại bộ lọc"
+          onAction={resetFilters}
+        />
+      ) : (
+        <div className="noc-card bg-noc-surface border border-noc-border rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-noc-panel border-b border-noc-border text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <th className="px-4 py-3">Incident ID</th>
+                  <th className="px-4 py-3">Provider</th>
+                  <th className="px-4 py-3">Incident Title</th>
+                  <th className="px-4 py-3">Severity</th>
+                  <th className="px-4 py-3">Start Time</th>
+                  <th className="px-4 py-3">Resolved Time</th>
+                  <th className="px-4 py-3">Duration</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-noc-border/70 text-xs sm:text-sm">
+                {paginatedRows.map((inc) => (
+                  <tr key={inc.id} className="hover:bg-noc-panel/60 transition-colors">
+                    <td className="px-4 py-3.5 font-mono text-xs text-cyan-300 whitespace-nowrap">
+                      <Link
+                        to={`/incidents?selected=${encodeURIComponent(inc.id)}`}
+                        className="inline-flex items-center gap-1 hover:underline"
+                      >
+                        {inc.id}
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-slate-200 whitespace-nowrap">
+                      {inc.providerName}
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-slate-100 min-w-[260px]">
+                      {inc.title}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <StatusBadge severity={inc.severity} size="xs" />
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-slate-300 whitespace-nowrap">
+                      {formatDateTime(inc.startedAt)}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-slate-300 whitespace-nowrap">
+                      {inc.resolvedAt ? formatDateTime(inc.resolvedAt) : 'Đang xử lý'}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-slate-200 whitespace-nowrap">
+                      {formatDuration(inc.startedAt, inc.resolvedAt, inc.duration)}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <StatusBadge incidentStatus={inc.status} size="xs" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="px-4 py-3 bg-noc-panel/60 border-t border-noc-border flex items-center justify-between text-xs text-slate-400">
+            <span>
+              Trang <strong className="text-slate-200">{currentPage}</strong> / {totalPages}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-noc-surface border border-noc-border text-slate-200 disabled:opacity-40"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Trước
+              </button>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-noc-surface border border-noc-border text-slate-200 disabled:opacity-40"
+              >
+                Sau
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
