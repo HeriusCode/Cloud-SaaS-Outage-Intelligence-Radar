@@ -178,26 +178,60 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
 
 /**
  * Component Logo chính của hệ thống CLOUD OUTAGE RADAR
- * Sử dụng ảnh logo được tạo kết hợp vector fallback sắc nét
+ * Thiết kế Vector đa lớp sắc nét với hiệu ứng quét Radar NOC
  */
 export function BrandLogo({ size = 'md', showGlow = true }) {
   const dim =
-    size === 'lg' ? 'w-12 h-12' : size === 'sm' ? 'w-8 h-8' : 'w-10 h-10';
+    size === 'lg' ? 'w-14 h-14' : size === 'sm' ? 'w-8 h-8' : 'w-10 h-10';
 
   return (
-    <div className={`relative ${dim} shrink-0 flex items-center justify-center`}>
+    <div className={`relative ${dim} shrink-0 flex items-center justify-center group`}>
       {showGlow && (
-        <div className="absolute -inset-1 rounded-2xl bg-gradient-to-tr from-cyan-500/35 via-blue-500/25 to-indigo-500/30 blur-md opacity-80 pointer-events-none" />
+        <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-tr from-cyan-500/40 via-sky-500/25 to-indigo-500/40 blur-md opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none" />
       )}
-      <img
-        src="/images/radar-logo.png"
-        onError={(e) => {
-          e.currentTarget.onerror = null;
-          e.currentTarget.src = '/logo.svg';
-        }}
-        alt="Cloud Outage Radar Logo"
-        className={`relative ${dim} rounded-xl object-cover border border-cyan-400/40 shadow-lg shadow-cyan-950/60 bg-noc-bg`}
-      />
+      <div
+        className={`relative ${dim} rounded-xl bg-gradient-to-br from-[#0c1a32] via-[#071020] to-[#0f2342] border border-cyan-400/45 shadow-lg shadow-cyan-950/70 flex items-center justify-center overflow-hidden`}
+      >
+        <svg viewBox="0 0 120 120" className="w-full h-full p-1" fill="none">
+          <defs>
+            <linearGradient id="brandCloud" x1="30" y1="40" x2="90" y2="80" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#67e8f9" />
+              <stop offset="50%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#6366f1" />
+            </linearGradient>
+            <linearGradient id="brandSweep" x1="60" y1="60" x2="104" y2="22" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.04" />
+              <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.6" />
+            </linearGradient>
+          </defs>
+
+          {/* Vòng quỹ đạo Radar */}
+          <circle cx="60" cy="60" r="48" stroke="#22d3ee" strokeOpacity="0.24" strokeWidth="1.8" strokeDasharray="5 4" />
+          <circle cx="60" cy="60" r="34" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="1.6" />
+          <circle cx="60" cy="60" r="20" stroke="#818cf8" strokeOpacity="0.28" strokeWidth="1.4" />
+
+          {/* Tia quét Radar chuyển động */}
+          <g className="origin-center animate-[spin_7s_linear_infinite]">
+            <path d="M60 60 L94 26 A48 48 0 0 1 108 60 Z" fill="url(#brandSweep)" />
+            <line x1="60" y1="60" x2="95" y2="25" stroke="#67e8f9" strokeWidth="2.4" strokeLinecap="round" />
+          </g>
+
+          {/* Biểu tượng Đám mây Trung tâm */}
+          <path
+            d="M42 75H78C84.6 75 90 69.6 90 63C90 56.9 85.4 51.8 79.4 51.1C77.5 43 70.2 37 61.5 37C51.4 37 43.1 45.2 43.1 55.3C37.9 56 34 60.5 34 66C34 71 37.6 75 42 75Z"
+            fill="#081426"
+            fillOpacity="0.92"
+            stroke="url(#brandCloud)"
+            strokeWidth="3.4"
+            strokeLinejoin="round"
+          />
+
+          {/* Hạt tín hiệu giám sát */}
+          <circle cx="60" cy="59" r="5" fill="#22d3ee" />
+          <circle cx="90" cy="30" r="4.5" fill="#10b981" />
+          <circle cx="31" cy="38" r="3.5" fill="#38bdf8" />
+        </svg>
+      </div>
     </div>
   );
 }

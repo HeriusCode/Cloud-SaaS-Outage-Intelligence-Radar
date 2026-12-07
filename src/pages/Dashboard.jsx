@@ -8,6 +8,7 @@ import {
   Building2,
   CheckCircle2,
   Globe,
+  Network,
   Server,
   ShieldAlert,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import ProviderCard from '../components/ProviderCard.jsx';
 import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import { BrandLogo } from '../assets/providerIcons.jsx';
 import { monitoringApi } from '../services/api.js';
 import { useMonitoringResource } from '../hooks/useMonitoring.js';
 
@@ -37,7 +39,7 @@ export default function Dashboard() {
   const { data, loading, error, retry } = useMonitoringResource(fetchDashboardBundle, []);
 
   if (loading && !data) {
-    return <Loading message="Đang khởi tạo bảng điều khiển trung tâm (NOC Dashboard)..." />;
+    return <Loading message="Đang khởi tạo trung tâm chỉ huy NOC Dashboard..." />;
   }
 
   if (error && !data) {
@@ -57,29 +59,50 @@ export default function Dashboard() {
   const metrics = data?.metrics || [];
   const recentIncidents = incidents.slice(0, 4);
 
+  const totalSvc = Math.max(1, summary.totalServices || 1);
+  const slaRatio = Math.round(((summary.operationalServices || 0) / totalSvc) * 100);
+
   return (
     <div className="space-y-6">
-      {/* Page Heading */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-100">Global Operations Overview</h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Giám sát tập trung tình trạng hạ tầng đám mây, dịch vụ SaaS và cảnh báo đứt gãy chuỗi dịch vụ.
-          </p>
+      {/* Command Center Hero Strip with New Brand Logo */}
+      <div className="noc-card relative overflow-hidden border border-cyan-500/20 rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute left-1/3 -bottom-20 w-56 h-56 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
+
+        <div className="relative flex items-center gap-4">
+          <BrandLogo size="lg" showGlow={true} />
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-[10px] font-mono font-bold text-cyan-300 uppercase tracking-widest">
+                REALTIME NOC INTELLIGENCE
+              </span>
+              <span className="text-xs font-mono text-emerald-400">
+                • {regions.length} Global POPs Monitored
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-white mt-1 tracking-tight">
+              Global Cloud &amp; SaaS Operations Center
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Giám sát hợp nhất độ trễ hạ tầng đám mây toàn cầu, phát hiện bất thường và phân tích lan truyền đứt gãy chuỗi dịch vụ số.
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="relative flex flex-wrap items-center gap-2.5 shrink-0">
           <Link
             to="/radar"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-noc-surface hover:bg-noc-panel border border-noc-border text-xs font-medium text-cyan-300 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-blue-600/20 hover:from-cyan-500/30 hover:to-blue-600/30 border border-cyan-400/40 text-xs font-bold text-cyan-200 shadow-lg shadow-cyan-950/50 transition-all"
           >
-            <Globe className="w-3.5 h-3.5" />
-            Mở Global Radar
+            <Globe className="w-4 h-4 text-cyan-300" />
+            Global Radar Map
           </Link>
           <Link
             to="/dependencies"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-noc-surface hover:bg-noc-panel border border-noc-border text-xs font-medium text-slate-200 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-200 transition-all"
           >
-            Sơ đồ phụ thuộc
+            <Network className="w-4 h-4 text-sky-400" />
+            Service Dependency Graph
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -90,70 +113,81 @@ export default function Dashboard() {
         <StatusCard
           title="Cloud Providers"
           value={summary.totalProviders ?? providers.length}
-          subtitle="Nhà cung cấp giám sát"
+          badge="Tier-1"
+          subtitle="Nhà cung cấp Cloud & SaaS"
           icon={Building2}
           tone="cyan"
         />
         <StatusCard
           title="Total Services"
           value={summary.totalServices ?? 0}
-          subtitle="Endpoints & dịch vụ"
+          badge={`${regions.length} POPs`}
+          subtitle="Endpoints đang theo dõi"
           icon={Server}
           tone="blue"
         />
         <StatusCard
           title="Operational"
           value={summary.operationalServices ?? 0}
-          subtitle="Hoạt động ổn định"
+          badge={`${slaRatio}%`}
+          subtitle="Đạt chuẩn SLA ổn định"
           icon={CheckCircle2}
           tone="operational"
         />
         <StatusCard
           title="Degraded"
           value={summary.degradedServices ?? 0}
-          subtitle="Suy giảm hiệu năng"
+          badge="Warn"
+          subtitle="Suy giảm hiệu năng / độ trễ"
           icon={AlertTriangle}
           tone="degraded"
         />
         <StatusCard
           title="Outage"
           value={summary.outageServices ?? 0}
-          subtitle="Gián đoạn dịch vụ"
+          badge="Crit"
+          subtitle="Gián đoạn kết nối dịch vụ"
           icon={AlertOctagon}
           tone="outage"
         />
         <StatusCard
           title="Active Incidents"
           value={summary.activeIncidents ?? 0}
-          subtitle="Sự cố chưa đóng"
+          badge="Open"
+          subtitle="Sự cố đang mở điều tra"
           icon={ShieldAlert}
           tone={summary.activeIncidents > 0 ? 'outage' : 'operational'}
         />
       </div>
 
-      {/* Row 2: Global Monitoring Map + Response Time Chart */}
+      {/* Row 2: Global Monitoring Map + Area Gradient Response Time Chart */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <section className="xl:col-span-7 noc-card bg-noc-surface border border-noc-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <section className="xl:col-span-7 noc-card border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-slate-100 flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                 <Globe className="w-4 h-4 text-cyan-400" />
-                Global Monitoring Map
+                Global Backbone &amp; POP Telemetry Radar
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Phân bố các vùng giám sát Cloud/SaaS theo tọa độ từ Backend
+                Trực quan hóa tuyến cáp trục liên lục địa và trạng thái các vùng Cloud trọng yếu
               </p>
             </div>
             <Link
               to="/radar"
-              className="text-xs font-medium text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1"
+              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1"
             >
-              Chế độ toàn màn hình <ArrowUpRight className="w-3.5 h-3.5" />
+              Mở chế độ Radar chuyên sâu <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {regions.length > 0 ? (
-            <MonitoringMap regions={regions} heightClass="h-[310px]" showLegend={true} />
+            <MonitoringMap
+              regions={regions}
+              heightClass="h-[350px]"
+              showLegend={true}
+              compactHud={false}
+            />
           ) : (
             <EmptyState
               title="Chưa có tọa độ vùng giám sát"
@@ -162,48 +196,48 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="xl:col-span-5 noc-card bg-noc-surface border border-noc-border rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <section className="xl:col-span-5 noc-card border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-slate-100 flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                 <Activity className="w-4 h-4 text-cyan-400" />
                 Response Time Telemetry (ms)
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Biến thiên thời gian phản hồi trung bình của các nhà cung cấp chính
+                Phân bố độ trễ phản hồi theo thời gian thực so với ngưỡng SLA 250ms
               </p>
             </div>
             <Link
               to="/services"
-              className="text-xs font-medium text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1"
+              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1"
             >
-              Chi tiết dịch vụ <ArrowUpRight className="w-3.5 h-3.5" />
+              Danh mục Services <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           <div className="flex-1 flex items-center">
-            <ResponseTimeChart data={metrics} height={310} />
+            <ResponseTimeChart data={metrics} height={315} />
           </div>
         </section>
       </div>
 
-      {/* Row 3: Provider Status Grid + Recent Incidents */}
+      {/* Row 3: Provider Status Matrix + Recent Incidents */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <section className="xl:col-span-7 noc-card bg-noc-surface border border-noc-border rounded-xl p-4 sm:p-5 space-y-4">
+        <section className="xl:col-span-7 noc-card border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-slate-100">
-                Provider Status Matrix
+              <h3 className="text-sm sm:text-base font-bold text-white">
+                Provider Health Matrix
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Nhấn vào từng nhà cung cấp để xem danh sách dịch vụ, lịch sử sự cố và biểu đồ độ trễ
+                Tình trạng khả dụng, tỷ lệ SLA và độ trễ trung bình của từng nhà cung cấp
               </p>
             </div>
             <Link
               to="/services"
-              className="text-xs font-medium text-cyan-400 hover:text-cyan-300 shrink-0"
+              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 shrink-0"
             >
-              Tất cả dịch vụ &rarr;
+              Xem toàn bộ {summary.totalServices ?? 0} dịch vụ &rarr;
             </Link>
           </div>
 
@@ -221,19 +255,19 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="xl:col-span-5 noc-card bg-noc-surface border border-noc-border rounded-xl p-4 sm:p-5 space-y-4">
+        <section className="xl:col-span-5 noc-card border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-slate-100">
-                Recent Incidents
+              <h3 className="text-sm sm:text-base font-bold text-white">
+                Active &amp; Recent Incidents
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Cập nhật sự cố mới nhất từ hệ thống thu thập và phân tích
+                Cảnh báo sự cố hạ tầng và tác động chuỗi dịch vụ mới nhất
               </p>
             </div>
             <Link
               to="/incidents"
-              className="text-xs font-medium text-cyan-400 hover:text-cyan-300 shrink-0"
+              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 shrink-0"
             >
               Outage Intelligence &rarr;
             </Link>
@@ -248,7 +282,7 @@ export default function Dashboard() {
           ) : (
             <EmptyState
               title="Không có sự cố gần đây"
-              description="Hiện tại không ghi nhận sự cố nào từ Backend API."
+              description="Toàn bộ hạ tầng đang vận hành bình thường."
             />
           )}
         </section>

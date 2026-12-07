@@ -29,7 +29,7 @@ export default function ErrorState({
           to="/settings"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-noc-elevated hover:bg-slate-700 text-slate-200 border border-noc-border text-xs font-medium transition-colors"
         >
-          Kiểm tra cấu hình API / DEMO
+          Kiểm tra cấu hình kết nối API
         </Link>
       </div>
     </div>

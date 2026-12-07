@@ -15,12 +15,38 @@
   }
 
   body {
-    @apply bg-noc-bg text-slate-100 font-sans m-0 p-0 overflow-x-hidden;
+    @apply bg-[#050a15] text-slate-100 font-sans m-0 p-0 overflow-x-hidden;
   }
 
   html.light body {
     @apply bg-slate-100 text-slate-900;
   }
+}
+
+/* Nền NOC không gian sâu kết hợp ánh sáng Ambient & lưới tọa độ mảnh */
+.noc-ambient-bg {
+  background-color: #050a15;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 18% -8%, rgba(6, 182, 212, 0.16), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 88% -5%, rgba(59, 130, 246, 0.14), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 50% 105%, rgba(99, 102, 241, 0.09), transparent 70%),
+    linear-gradient(rgba(56, 189, 248, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* Thẻ Glassmorphism NOC cao cấp */
+.noc-card {
+  background: linear-gradient(180deg, rgba(16, 28, 52, 0.84) 0%, rgba(9, 17, 33, 0.93) 100%);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 14px 34px -12px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 0 rgba(148, 163, 184, 0.12);
+}
+
+.noc-subsurface {
+  background: linear-gradient(180deg, rgba(20, 34, 62, 0.65) 0%, rgba(12, 22, 42, 0.78) 100%);
+  box-shadow: inset 0 1px 0 0 rgba(148, 163, 184, 0.08);
 }
 
 /* Custom NOC Scrollbar */
@@ -30,59 +56,103 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #070d19;
+  background: #050a15;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e3152;
+  background: #1e3358;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2b4570;
+  background: #0891b2;
+}
+
+/* Hiệu ứng Beacon phát sáng và đường cáp quang ngầm trên Bản đồ Leaflet */
+@keyframes noc-sonar {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes noc-fiber-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.noc-beacon-pulse {
+  animation: noc-sonar 2.1s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.noc-fiber-arc {
+  animation: noc-fiber-flow 2.4s linear infinite;
+}
+
+.noc-leaflet-div-icon {
+  background: transparent !important;
+  border: none !important;
 }
 
 /* Dark theme adjustments for Leaflet map */
 .leaflet-container {
-  background: #081120 !important;
+  background: #040b17 !important;
   font-family: 'Inter', system-ui, sans-serif !important;
 }
 
-.noc-map-tiles {
-  filter: invert(100%) hue-rotate(185deg) brightness(0.9) contrast(0.92) saturate(0.8);
+.noc-map-tiles-dark {
+  filter: invert(100%) hue-rotate(190deg) brightness(0.88) contrast(0.96) saturate(0.88);
 }
 
-html.light .noc-map-tiles {
+.noc-map-tiles-satellite {
+  filter: brightness(0.75) contrast(1.12) saturate(1.1);
+}
+
+html.light .noc-map-tiles-dark {
   filter: none;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background-color: #0d1627 !important;
+  background: linear-gradient(180deg, #0f1c34 0%, #091224 100%) !important;
   color: #f1f5f9 !important;
-  border: 1px solid #1e3152 !important;
-  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.75) !important;
+  border: 1px solid rgba(34, 211, 238, 0.35) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 18px 38px -8px rgba(0, 0, 0, 0.85) !important;
 }
 
 .leaflet-popup-close-button {
   color: #94a3b8 !important;
 }
 
+.leaflet-control-zoom {
+  border: 1px solid #1e3358 !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important;
+}
+
 .leaflet-control-zoom a {
-  background-color: #111d33 !important;
+  background-color: rgba(13, 24, 46, 0.92) !important;
   color: #e2e8f0 !important;
-  border-color: #1e3152 !important;
+  border-color: #1e3358 !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background-color: #172642 !important;
-  color: #38bdf8 !important;
+  background-color: #162a4d !important;
+  color: #22d3ee !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(7, 13, 25, 0.8) !important;
+  background: rgba(5, 10, 21, 0.78) !important;
   color: #64748b !important;
   font-size: 10px !important;
+  border-top-left-radius: 6px;
 }
 
 .leaflet-control-attribution a {
@@ -91,44 +161,47 @@ html.light .noc-map-tiles {
 
 /* React Flow NOC Dark Styling */
 .react-flow__controls {
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important;
-  border: 1px solid #1e3152 !important;
-  border-radius: 8px !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6) !important;
+  border: 1px solid #1e3358 !important;
+  border-radius: 10px !important;
   overflow: hidden;
 }
 
 .react-flow__controls-button {
-  background: #111d33 !important;
-  border-bottom: 1px solid #1e3152 !important;
+  background: #0f1c33 !important;
+  border-bottom: 1px solid #1e3358 !important;
   fill: #cbd5e1 !important;
 }
 
 .react-flow__controls-button:hover {
-  background: #172642 !important;
-  fill: #38bdf8 !important;
+  background: #172a4c !important;
+  fill: #22d3ee !important;
 }
 
 .react-flow__minimap {
-  background-color: #0d1627 !important;
-  border: 1px solid #1e3152 !important;
-  border-radius: 8px !important;
+  background-color: rgba(11, 20, 38, 0.92) !important;
+  border: 1px solid #1e3358 !important;
+  border-radius: 10px !important;
 }
 
-/* Light theme surface overrides when user toggles Theme in Settings */
+/* Light theme surface overrides */
+html.light .noc-ambient-bg,
 html.light .bg-noc-bg {
   background-color: #f1f5f9 !important;
+  background-image: none !important;
 }
 
 html.light .bg-noc-surface,
 html.light .noc-card {
-  background-color: #ffffff !important;
+  background: #ffffff !important;
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
+  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08) !important;
 }
 
 html.light .bg-noc-panel,
 html.light .noc-subsurface {
-  background-color: #f8fafc !important;
+  background: #f8fafc !important;
   border-color: #e2e8f0 !important;
 }
 

@@ -144,13 +144,8 @@ export default function ProviderDetails() {
           )}
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-xl font-bold text-slate-100">{currentProvider.name}</h2>
+              <h2 className="text-xl font-extrabold text-white">{currentProvider.name}</h2>
               <StatusBadge status={currentProvider.status} />
-              {currentProvider.isDemo && (
-                <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-[11px]">
-                  DEMO PROFILE
-                </span>
-              )}
             </div>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
               Phân nhóm: <span className="text-slate-200">{currentProvider.category}</span> • Cập

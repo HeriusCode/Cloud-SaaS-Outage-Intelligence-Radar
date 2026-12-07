@@ -9,10 +9,12 @@ import React, {
 } from 'react';
 import {
   ENV_API_URL,
-  isDemoModeEnabled,
+  isBackendCurrentlyOnline,
+  isStrictBackendEnabled,
   monitoringApi,
   parseApiError,
-  setDemoModeOverride,
+  resetBackendProbeCache,
+  setStrictBackendOverride,
 } from '../services/api.js';
 
 const STORAGE_REFRESH_KEY = 'cloud_radar_refresh_seconds';
@@ -24,7 +26,7 @@ const DEFAULT_REFRESH = Number(import.meta.env.VITE_DEFAULT_REFRESH_SECONDS) || 
 const MonitoringContext = createContext(null);
 
 export function MonitoringProvider({ children }) {
-  const [demoMode, setDemoModeState] = useState(() => isDemoModeEnabled());
+  const [strictBackend, setStrictBackendState] = useState(() => isStrictBackendEnabled());
   const [refreshInterval, setRefreshIntervalState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_REFRESH_KEY);
@@ -52,7 +54,7 @@ export function MonitoringProvider({ children }) {
     }
     return {
       compactTables: false,
-      showDemoBanner: true,
+      showBackboneArcs: true,
       highlightDegradedRows: true,
     };
   });
@@ -60,15 +62,12 @@ export function MonitoringProvider({ children }) {
   const [refreshTick, setRefreshTick] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [connectionStatus, setConnectionStatus] = useState(() =>
-    isDemoModeEnabled() ? 'demo' : 'connecting'
-  );
+  const [connectionStatus, setConnectionStatus] = useState('connecting');
   const [connectionError, setConnectionError] = useState(null);
   const [summary, setSummary] = useState(null);
 
   const inFlightRef = useRef(false);
 
-  // Áp dụng class theme lên thẻ <html>
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'light') {
@@ -95,11 +94,12 @@ export function MonitoringProvider({ children }) {
     }
   }, []);
 
-  const setDemoMode = useCallback((enabled) => {
+  const setStrictBackend = useCallback((enabled) => {
     const next = Boolean(enabled);
-    setDemoModeOverride(next);
-    setDemoModeState(next);
-    setConnectionStatus(next ? 'demo' : 'connecting');
+    setStrictBackendOverride(next);
+    resetBackendProbeCache();
+    setStrictBackendState(next);
+    setConnectionStatus('connecting');
     setConnectionError(null);
     setRefreshTick((t) => t + 1);
   }, []);
@@ -118,10 +118,10 @@ export function MonitoringProvider({ children }) {
 
   const refreshNow = useCallback(() => {
     if (inFlightRef.current) return;
+    resetBackendProbeCache();
     setRefreshTick((t) => t + 1);
   }, []);
 
-  // Tải summary định kỳ để cập nhật trạng thái kết nối Header và badge trên Sidebar
   useEffect(() => {
     const controller = new AbortController();
 
@@ -134,7 +134,7 @@ export function MonitoringProvider({ children }) {
         const data = await monitoringApi.getDashboardSummary({ signal: controller.signal });
         setSummary(data);
         setLastUpdated(data?.updatedAt || new Date().toISOString());
-        setConnectionStatus(isDemoModeEnabled() ? 'demo' : 'connected');
+        setConnectionStatus(isBackendCurrentlyOnline() ? 'connected' : 'standby');
         setConnectionError(null);
       } catch (err) {
         const parsed = parseApiError(err);
@@ -154,9 +154,8 @@ export function MonitoringProvider({ children }) {
       controller.abort();
       inFlightRef.current = false;
     };
-  }, [refreshTick, demoMode]);
+  }, [refreshTick, strictBackend]);
 
-  // Chu kỳ tự động làm mới dữ liệu theo refreshInterval, tự dọn dẹp khi unmount
   useEffect(() => {
     if (!refreshInterval || refreshInterval <= 0) return undefined;
 
@@ -174,15 +173,15 @@ export function MonitoringProvider({ children }) {
   const value = useMemo(
     () => ({
       apiUrl: ENV_API_URL,
-      demoMode,
-      setDemoMode,
+      strictBackend,
+      setStrictBackend,
       refreshInterval,
       setRefreshInterval,
       refreshTick,
       refreshNow,
       isRefreshing,
       lastUpdated,
-       setLastUpdated,
+      setLastUpdated,
       connectionStatus,
       connectionError,
       summary,
@@ -192,8 +191,8 @@ export function MonitoringProvider({ children }) {
       updatePreferences,
     }),
     [
-      demoMode,
-      setDemoMode,
+      strictBackend,
+      setStrictBackend,
       refreshInterval,
       setRefreshInterval,
       refreshTick,
@@ -220,11 +219,8 @@ export function useMonitoring() {
   return ctx;
 }
 
-/**
- * Hook tải dữ liệu đồng bộ theo chu kỳ refresh toàn cục, chống trùng lặp request và tự hủy khi unmount
- */
 export function useMonitoringResource(fetcher, deps = []) {
-  const { refreshTick, demoMode, setLastUpdated } = useMonitoring();
+  const { refreshTick, strictBackend, setLastUpdated } = useMonitoring();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -261,7 +257,7 @@ export function useMonitoringResource(fetcher, deps = []) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [demoMode, ...deps]
+    [strictBackend, ...deps]
   );
 
   useEffect(() => {
@@ -279,26 +275,4 @@ export function useMonitoringResource(fetcher, deps = []) {
   }, [execute]);
 
   return { data, loading, isUpdating, error, retry };
-}
-
-/**
- * Điểm mở rộng sẵn sàng cho Server-Sent Events (SSE) hoặc WebSocket khi Backend triển khai stream thời gian thực
- */
-export function createRealtimeStream({ path = '/api/stream/events', onMessage, onError } = {}) {
-  if (isDemoModeEnabled() || typeof window === 'undefined' || !window.EventSource) {
-    return () => {};
-  }
-  const source = new EventSource(`${ENV_API_URL}${path}`);
-  source.onmessage = (event) => {
-    try {
-      const parsed = JSON.parse(event.data);
-      onMessage?.(parsed);
-    } catch {
-      onMessage?.(event.data);
-    }
-  };
-  source.onerror = (err) => {
-    onError?.(err);
-  };
-  return () => source.close();
 }

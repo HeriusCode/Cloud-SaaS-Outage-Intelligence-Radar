@@ -215,11 +215,6 @@ export default function OutageIntelligence() {
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge severity={activeIncident.severity} size="md" />
                     <StatusBadge incidentStatus={activeIncident.status} size="md" />
-                    {activeIncident.isDemo && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono text-xs">
-                        DEMO RECORD
-                      </span>
-                    )}
                   </div>
                   <span className="text-xs font-mono text-slate-400">
                     Incident ID: {activeIncident.id}
