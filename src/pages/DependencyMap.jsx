@@ -27,7 +27,7 @@ import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { monitoringApi } from '../services/api.js';
-import { useMonitoringResource } from '../hooks/useMonitoring.js';
+import { useMonitoring, useMonitoringResource } from '../hooks/useMonitoring.js';
 import { getStatusMeta, STATUS_META } from '../utils/statusHelper.js';
 
 const CATEGORY_ICON = {
@@ -46,44 +46,48 @@ function DependencyCustomNode({ data, selected }) {
 
   return (
     <div
-      className={`min-w-[235px] max-w-[265px] rounded-2xl p-3.5 bg-gradient-to-b from-[#0e1b33]/95 to-[#081020]/95 backdrop-blur-md border-2 transition-all ${
+      className={`min-w-[235px] max-w-[265px] rounded-2xl p-3.5 bg-white/95 dark:bg-gradient-to-b dark:from-[#0e1b33]/95 dark:to-[#081020]/95 backdrop-blur-md border-2 transition-all ${
         selected
-          ? 'border-cyan-400 ring-4 ring-cyan-500/20 shadow-[0_0_24px_rgba(34,211,238,0.28)]'
+          ? 'border-sky-500 dark:border-cyan-400 ring-4 ring-sky-500/20 dark:ring-cyan-500/20 shadow-lg dark:shadow-[0_0_24px_rgba(34,211,238,0.28)]'
           : highlightIncident
           ? data.status === 'outage'
-            ? 'border-rose-500/85 shadow-[0_0_22px_rgba(244,63,94,0.28)]'
-            : 'border-amber-400/85 shadow-[0_0_20px_rgba(245,158,11,0.22)]'
-          : 'border-slate-700/90 shadow-xl'
+            ? 'border-rose-500/85 shadow-md shadow-rose-200/80 dark:shadow-[0_0_22px_rgba(244,63,94,0.28)]'
+            : 'border-amber-500/85 dark:border-amber-400/85 shadow-md shadow-amber-200/70 dark:shadow-[0_0_20px_rgba(245,158,11,0.22)]'
+          : 'border-slate-300 dark:border-slate-700/90 shadow-md dark:shadow-xl'
       }`}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-3 !h-3 !bg-cyan-400 !border-2 !border-[#050a15]"
+        className="!w-3 !h-3 !bg-sky-500 dark:!bg-cyan-400 !border-2 !border-white dark:!border-[#050a15]"
       />
 
       <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider">
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/12 border border-cyan-400/25 text-cyan-300 truncate">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-sky-500/12 dark:bg-cyan-500/12 border border-sky-400/35 dark:border-cyan-400/25 text-sky-700 dark:text-cyan-300 font-semibold truncate">
           <Icon className="w-3 h-3 shrink-0" />
           {data.category}
         </span>
         {highlightIncident && (
-          <span className="px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold">
+          <span className="px-1.5 py-0.5 rounded-md bg-rose-500/15 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/40 font-bold">
             IMPACTED
           </span>
         )}
       </div>
 
-      <div className="mt-2 text-xs sm:text-[13px] font-bold text-white leading-snug">
+      <div className="mt-2 text-xs sm:text-[13px] font-bold text-slate-900 dark:text-white leading-snug">
         {data.label}
       </div>
 
       {data.metrics && (
-        <div className="mt-1.5 text-[11px] font-mono text-cyan-300/90">{data.metrics}</div>
+        <div className="mt-1.5 text-[11px] font-mono font-semibold text-sky-700 dark:text-cyan-300/90">
+          {data.metrics}
+        </div>
       )}
 
-      <div className="mt-2.5 pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
-        <span className="text-[11px] text-slate-400 truncate">{data.provider}</span>
+      <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          {data.provider}
+        </span>
         <span
           className="inline-flex items-center gap-1.5 text-[11px] font-bold"
           style={{ color: meta.hex }}
@@ -99,7 +103,7 @@ function DependencyCustomNode({ data, selected }) {
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-3 !h-3 !bg-cyan-400 !border-2 !border-[#050a15]"
+        className="!w-3 !h-3 !bg-sky-500 dark:!bg-cyan-400 !border-2 !border-white dark:!border-[#050a15]"
       />
     </div>
   );
@@ -110,6 +114,9 @@ const nodeTypes = {
 };
 
 export default function DependencyMap() {
+  const { theme } = useMonitoring();
+  const isLight = theme === 'light';
+
   const [highlightOnlyImpacted, setHighlightOnlyImpacted] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState(null);
 
@@ -134,19 +141,31 @@ export default function DependencyMap() {
         };
       });
 
+      const normalEdgeColor = isLight ? '#0284c7' : '#22d3ee';
+      const impactedEdgeColor = isLight ? '#e11d48' : '#f43f5e';
+
       const builtEdges = (rawGraph.edges || []).map((e) => {
         const isImpacted = Boolean(e.impacted);
-        const strokeColor = isImpacted ? '#f43f5e' : '#22d3ee';
+        const strokeColor = isImpacted ? impactedEdgeColor : normalEdgeColor;
         return {
           ...e,
           animated: true,
-          labelStyle: { fill: '#e2e8f0', fontSize: 10, fontWeight: 600 },
-          labelBgStyle: { fill: '#081225', fillOpacity: 0.92 },
+          labelStyle: {
+            fill: isLight ? '#0f172a' : '#e2e8f0',
+            fontSize: 10,
+            fontWeight: 700,
+          },
+          labelBgStyle: {
+            fill: isLight ? '#ffffff' : '#081225',
+            fillOpacity: 0.94,
+            stroke: isLight ? '#cbd5e1' : '#1e3358',
+            strokeWidth: 1,
+          },
           labelBgPadding: [6, 3],
           labelBgBorderRadius: 6,
           style: {
             stroke: strokeColor,
-            strokeWidth: isImpacted ? 2.6 : 1.7,
+            strokeWidth: isImpacted ? 2.6 : 1.8,
             opacity: highlightOnlyImpacted && !isImpacted ? 0.18 : 0.9,
           },
           markerEnd: {
@@ -162,7 +181,7 @@ export default function DependencyMap() {
         setSelectedNodeId((prev) => prev || builtNodes[0].id);
       }
     },
-    [highlightOnlyImpacted, setEdges, setNodes]
+    [highlightOnlyImpacted, isLight, setEdges, setNodes]
   );
 
   useEffect(() => {
@@ -220,11 +239,11 @@ export default function DependencyMap() {
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2.5">
-            <Network className="w-6 h-6 text-cyan-400" />
+          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Network className="w-6 h-6 text-sky-600 dark:text-cyan-400" />
             Service Chain Dependency Graph
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
             Mô hình hóa lan truyền tác động giữa Cloud Provider, SaaS, Database, Backend Microservices và cổng giao tiếp người dùng.
           </p>
         </div>
@@ -235,8 +254,8 @@ export default function DependencyMap() {
             onClick={() => setHighlightOnlyImpacted((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
               highlightOnlyImpacted
-                ? 'bg-rose-500/20 border-rose-400/50 text-rose-200 shadow-[0_0_16px_rgba(244,63,94,0.25)]'
-                : 'bg-slate-900/80 border-slate-700/80 text-slate-200 hover:border-cyan-400/40'
+                ? 'bg-rose-500/15 border-rose-500/50 text-rose-700 dark:bg-rose-500/20 dark:border-rose-400/50 dark:text-rose-200'
+                : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-900/80 dark:border-slate-700/80 dark:text-slate-200 dark:hover:border-cyan-400/40'
             }`}
           >
             <ShieldAlert className="w-4 h-4" />
@@ -246,7 +265,7 @@ export default function DependencyMap() {
           <button
             type="button"
             onClick={() => buildStyledGraph(graphData)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-cyan-300 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-900/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs font-semibold text-sky-700 dark:text-cyan-300 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Khôi phục vị trí Node
@@ -255,8 +274,8 @@ export default function DependencyMap() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 noc-card border border-cyan-500/20 rounded-2xl overflow-hidden flex flex-col">
-          <div className="h-[560px] w-full bg-[#040a16]">
+        <div className="xl:col-span-8 noc-card border border-slate-200/90 dark:border-cyan-500/20 rounded-2xl overflow-hidden flex flex-col">
+          <div className="h-[560px] w-full bg-slate-50 dark:bg-[#040a16]">
             <ReactFlow
               nodes={nodes}
               edges={edges}
@@ -270,22 +289,25 @@ export default function DependencyMap() {
               maxZoom={1.8}
               proOptions={{ hideAttribution: true }}
             >
-              <Background color="#173058" gap={24} size={1.2} />
+              <Background color={isLight ? '#cbd5e1' : '#173058'} gap={24} size={1.3} />
               <Controls />
               <MiniMap
                 nodeColor={(n) => getStatusMeta(n.data?.status).hex}
-                maskColor="rgba(4, 10, 22, 0.78)"
+                maskColor={isLight ? 'rgba(241, 245, 249, 0.78)' : 'rgba(4, 10, 22, 0.78)'}
               />
             </ReactFlow>
           </div>
 
-          <div className="px-4 py-3 bg-[#071020] border-t border-cyan-500/15 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="px-4 py-3 bg-white dark:bg-[#071020] border-t border-slate-200 dark:border-cyan-500/15 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-4">
-              <span className="text-slate-400 font-semibold text-[11px] uppercase tracking-wider">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold text-[11px] uppercase tracking-wider">
                 Node Health:
               </span>
               {Object.values(STATUS_META).map((item) => (
-                <span key={item.key} className="inline-flex items-center gap-1.5 text-slate-200">
+                <span
+                  key={item.key}
+                  className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium"
+                >
                   <span
                     className="w-2.5 h-2.5 rounded-full"
                     style={{ backgroundColor: item.hex, boxShadow: `0 0 8px ${item.hex}` }}
@@ -293,63 +315,68 @@ export default function DependencyMap() {
                   {item.label}
                 </span>
               ))}
-              <span className="inline-flex items-center gap-1.5 text-rose-300 font-medium">
+              <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-300 font-semibold">
                 <span className="w-4 h-0.5 bg-rose-500 inline-block" />
                 Fault Propagation Path
               </span>
             </div>
-            <span className="text-[11px] font-mono text-cyan-300/80">
+            <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-cyan-300/80">
               {nodes.length} Nodes • {edges.length} Dependency Links
             </span>
           </div>
         </div>
 
-        <div className="xl:col-span-4 noc-card border border-slate-800 rounded-2xl p-5 space-y-4">
-          <div className="border-b border-slate-800 pb-3">
-            <h3 className="text-sm sm:text-base font-bold text-white">
+        <div className="xl:col-span-4 noc-card border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
               Node Topology Inspector
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Chọn một node để kiểm tra chuỗi phụ thuộc thượng nguồn và hạ nguồn
             </p>
           </div>
 
           {selectedNode ? (
             <div className="space-y-4 text-xs">
-              <div className="p-4 rounded-xl bg-slate-900/85 border border-cyan-500/25 space-y-2">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/85 border border-sky-400/35 dark:border-cyan-500/25 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-cyan-300 uppercase font-semibold">
+                  <span className="font-mono text-sky-700 dark:text-cyan-300 uppercase font-bold">
                     {selectedNode.data.category}
                   </span>
                   <StatusBadge status={selectedNode.data.status} size="xs" />
                 </div>
-                <h4 className="text-base font-extrabold text-white">{selectedNode.data.label}</h4>
-                <div className="text-slate-400">
-                  Vận hành bởi: <span className="text-slate-200 font-medium">{selectedNode.data.provider}</span>
+                <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  {selectedNode.data.label}
+                </h4>
+                <div className="text-slate-500 dark:text-slate-400">
+                  Vận hành bởi:{' '}
+                  <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                    {selectedNode.data.provider}
+                  </span>
                 </div>
                 {selectedNode.data.metrics && (
-                  <div className="font-mono text-cyan-300 pt-1 font-semibold">
+                  <div className="font-mono text-sky-700 dark:text-cyan-300 pt-1 font-semibold">
                     {selectedNode.data.metrics}
                   </div>
                 )}
               </div>
 
               {selectedNode.data.notes && (
-                <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 text-slate-300 leading-relaxed">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 leading-relaxed">
                   {selectedNode.data.notes}
                 </div>
               )}
 
               {selectedNode.data.incidentRelated && (
                 <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/35 space-y-2">
-                  <div className="font-bold text-rose-300 flex items-center gap-1.5">
+                  <div className="font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
                     <ShieldAlert className="w-4 h-4" />
                     Thành phần chịu tác động sự cố
                   </div>
                   {selectedNode.data.incidentId && (
                     <Link
                       to={`/incidents?selected=${encodeURIComponent(selectedNode.data.incidentId)}`}
-                      className="inline-block text-cyan-300 hover:text-cyan-200 underline font-mono font-semibold"
+                      className="inline-block text-sky-700 hover:text-sky-600 dark:text-cyan-300 dark:hover:text-cyan-200 underline font-mono font-semibold"
                     >
                       Xem hồ sơ sự cố {selectedNode.data.incidentId} &rarr;
                     </Link>
@@ -358,7 +385,7 @@ export default function DependencyMap() {
               )}
 
               <div className="space-y-2">
-                <h5 className="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
+                <h5 className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-[11px]">
                   Upstream Dependencies ({connectedEdges.upstream.length})
                 </h5>
                 {connectedEdges.upstream.length > 0 ? (
@@ -368,9 +395,9 @@ export default function DependencyMap() {
                         key={edge.id}
                         type="button"
                         onClick={() => node && setSelectedNodeId(node.id)}
-                        className="w-full text-left p-2.5 rounded-xl bg-slate-900/75 border border-slate-800 hover:border-cyan-400/40 flex items-center justify-between gap-2 cursor-pointer"
+                        className="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 hover:border-sky-400 dark:hover:border-cyan-400/40 flex items-center justify-between gap-2 cursor-pointer"
                       >
-                        <span className="text-slate-200 font-semibold truncate">
+                        <span className="text-slate-800 dark:text-slate-200 font-semibold truncate">
                           {node?.data?.label || edge.source}
                         </span>
                         <StatusBadge status={node?.data?.status} size="xs" />
@@ -383,7 +410,7 @@ export default function DependencyMap() {
               </div>
 
               <div className="space-y-2">
-                <h5 className="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
+                <h5 className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-[11px]">
                   Downstream Consumers ({connectedEdges.downstream.length})
                 </h5>
                 {connectedEdges.downstream.length > 0 ? (
@@ -393,9 +420,9 @@ export default function DependencyMap() {
                         key={edge.id}
                         type="button"
                         onClick={() => node && setSelectedNodeId(node.id)}
-                        className="w-full text-left p-2.5 rounded-xl bg-slate-900/75 border border-slate-800 hover:border-cyan-400/40 flex items-center justify-between gap-2 cursor-pointer"
+                        className="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 hover:border-sky-400 dark:hover:border-cyan-400/40 flex items-center justify-between gap-2 cursor-pointer"
                       >
-                        <span className="text-slate-200 font-semibold truncate">
+                        <span className="text-slate-800 dark:text-slate-200 font-semibold truncate">
                           {node?.data?.label || edge.target}
                         </span>
                         <StatusBadge status={node?.data?.status} size="xs" />
@@ -408,7 +435,9 @@ export default function DependencyMap() {
               </div>
             </div>
           ) : (
-            <p className="text-xs text-slate-400">Chọn một node trên sơ đồ để xem chi tiết.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Chọn một node trên sơ đồ để xem chi tiết.
+            </p>
           )}
         </div>
       </div>

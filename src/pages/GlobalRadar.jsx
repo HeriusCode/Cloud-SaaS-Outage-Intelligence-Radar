@@ -52,8 +52,13 @@ export default function GlobalRadar() {
     [filteredRegions, activeRegionId]
   );
 
+  const handleFocusRegion = (reg) => {
+    setActiveRegionId(reg.id);
+    setFocusTarget({ lat: reg.lat, lng: reg.lng, ts: Date.now() });
+  };
+
   if (loading && !data) {
-    return <Loading message="Đang khởi tạo bản đồ Global Cloud & SaaS Radar..." />;
+    return <Loading message="Đang khởi tạo bản đồ giám sát hạ tầng toàn cầu (Global Radar)..." />;
   }
 
   if (error && !data) {
@@ -66,42 +71,36 @@ export default function GlobalRadar() {
     );
   }
 
-  const handleSelectRegion = (reg) => {
-    setActiveRegionId(reg.id);
-    setFocusTarget({ lat: reg.lat, lng: reg.lng, ts: Date.now() });
-  };
-
   const resetFilters = () => {
     setSelectedProvider('all');
     setSelectedStatus('all');
-    setFocusTarget(null);
   };
 
   return (
     <div className="space-y-6">
       {/* Header & Filter Bar */}
-      <div className="noc-card border border-slate-800/90 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-white flex items-center gap-2.5">
-            <Globe className="w-5 h-5 text-cyan-400" />
+          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Globe className="w-6 h-6 text-sky-600 dark:text-cyan-400" />
             Global Cloud &amp; Backbone Radar
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Giám sát trực quan các trạm trung chuyển đám mây toàn cầu, sóng cảnh báo Sonar và tuyến cáp quang ngầm liên lục địa.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+            Giám sát thời gian thực các trạm POP khu vực, độ trễ mạng liên lục địa và vùng ảnh hưởng sự cố.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
-            <Filter className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Bộ lọc:</span>
+          <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-semibold">
+            <Filter className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
+            <span>Filter:</span>
           </div>
 
           <select
             value={selectedProvider}
             onChange={(e) => setSelectedProvider(e.target.value)}
             aria-label="Lọc theo nhà cung cấp"
-            className="bg-[#0b1528] border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"
+            className="bg-white dark:bg-[#0c172c] border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500 dark:focus:border-cyan-400 shadow-2xs dark:shadow-none"
           >
             <option value="all">Tất cả Providers ({providerOptions.length})</option>
             {providerOptions.map((p) => (
@@ -115,7 +114,7 @@ export default function GlobalRadar() {
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
             aria-label="Lọc theo trạng thái"
-            className="bg-[#0b1528] border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"
+            className="bg-white dark:bg-[#0c172c] border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500 dark:focus:border-cyan-400 shadow-2xs dark:shadow-none"
           >
             <option value="all">Tất cả Status</option>
             {Object.values(STATUS_META).map((s) => (
@@ -129,50 +128,51 @@ export default function GlobalRadar() {
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-semibold text-cyan-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-sky-700 dark:text-cyan-300 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Đặt lại
+              Reset
             </button>
           )}
         </div>
       </div>
 
-      {/* Main Map + Regional Telemetry Dock */}
+      {/* Main Map + Regional Telemetry Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-8">
           {filteredRegions.length > 0 ? (
             <MonitoringMap
               regions={filteredRegions}
-              heightClass="h-[545px]"
+              heightClass="h-[560px]"
               showLegend={true}
-              showControlsHud={true}
               initialZoom={2}
-              focusPoint={focusTarget}
+              focusRegion={focusTarget}
             />
           ) : (
             <EmptyState
               title="Không có trạm giám sát nào khớp bộ lọc"
-              description="Hãy thử đổi bộ lọc Provider / Status hoặc đặt lại tiêu chí tìm kiếm."
+              description="Thử đặt lại điều kiện lọc Provider / Status để quan sát toàn bộ lưới giám sát."
               actionLabel="Xóa bộ lọc"
               onAction={resetFilters}
             />
           )}
         </div>
 
-        <div className="xl:col-span-4 noc-card border border-slate-800/90 rounded-2xl p-4 flex flex-col h-[590px]">
-          <div className="pb-3 border-b border-slate-800 flex items-center justify-between">
+        <div className="xl:col-span-4 noc-card border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 flex flex-col h-[605px]">
+          <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-white">
-                Global Monitoring POPs ({filteredRegions.length})
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Regional POP Telemetry ({filteredRegions.length})
               </h3>
-              <p className="text-xs text-slate-400">Nhấn vào trạm để bay camera định vị trên Radar</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Nhấn vào một vùng để bay camera tới trạm đo
+              </p>
             </div>
-            <Crosshair className="w-4 h-4 text-cyan-400" />
+            <Crosshair className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
           </div>
 
           {activeRegion && (
-            <div className="my-3 p-3.5 rounded-xl bg-gradient-to-br from-cyan-500/12 via-slate-900/90 to-slate-900 border border-cyan-400/35 text-xs space-y-2 shrink-0">
+            <div className="my-3 p-3.5 rounded-xl bg-gradient-to-br from-sky-50 via-white to-slate-50 dark:from-cyan-500/12 dark:via-blue-500/6 dark:to-slate-900/90 border border-sky-300/80 dark:border-cyan-400/35 text-xs space-y-2.5 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <ProviderEmblem
@@ -180,28 +180,40 @@ export default function GlobalRadar() {
                     name={activeRegion.providerName}
                     className="w-7 h-7"
                   />
-                  <span className="font-bold text-cyan-300 truncate">
+                  <span className="font-bold text-sky-700 dark:text-cyan-300 truncate">
                     {activeRegion.providerName}
                   </span>
                 </div>
                 <StatusBadge status={activeRegion.status} size="xs" />
               </div>
-              <div className="text-sm font-bold text-white">{activeRegion.regionName}</div>
-              <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[11px] text-slate-300">
-                <div className="bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
-                  POP: <span className="text-cyan-300">{activeRegion.regionCode}</span>
+
+              <div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  {activeRegion.regionName}
                 </div>
-                <div className="bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
-                  RTT:{' '}
-                  <span className="text-emerald-400">
+                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  Zone: {activeRegion.regionCode} • {activeRegion.continent || 'Global'}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-[11px]">
+                <div className="p-2 rounded-lg bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                  <span className="text-slate-500 block text-[10px]">LATENCY</span>
+                  <span className="text-sky-700 dark:text-cyan-300 font-bold">
                     {activeRegion.responseTime !== null ? `${activeRegion.responseTime} ms` : 'N/A'}
                   </span>
                 </div>
-                <div className="bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
-                  Lat/Lng: {activeRegion.lat.toFixed(1)}, {activeRegion.lng.toFixed(1)}
+                <div className="p-2 rounded-lg bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                  <span className="text-slate-500 block text-[10px]">SERVICES</span>
+                  <span className="text-slate-900 dark:text-slate-100 font-bold">
+                    {activeRegion.servicesCount}
+                  </span>
                 </div>
-                <div className="bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
-                  Endpoints: {activeRegion.servicesCount}
+                <div className="p-2 rounded-lg bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                  <span className="text-slate-500 block text-[10px]">COORDS</span>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {activeRegion.lat.toFixed(1)}°, {activeRegion.lng.toFixed(1)}°
+                  </span>
                 </div>
               </div>
             </div>
@@ -214,25 +226,39 @@ export default function GlobalRadar() {
                 <button
                   key={reg.id}
                   type="button"
-                  onClick={() => handleSelectRegion(reg)}
+                  onClick={() => handleFocusRegion(reg)}
                   className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
                     selected
-                      ? 'bg-cyan-500/12 border-cyan-400/45 shadow-md shadow-cyan-950/40'
-                      : 'noc-subsurface border-slate-800/80 hover:border-slate-600'
+                      ? 'bg-sky-50/90 border-sky-400/70 shadow-xs dark:bg-cyan-500/15 dark:border-cyan-400/45 dark:shadow-md dark:shadow-cyan-950/40'
+                      : 'bg-slate-50/80 hover:bg-slate-100/90 border-slate-200/90 dark:bg-slate-900/55 dark:border-slate-800/90 dark:hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-100 flex items-center gap-1.5 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 truncate">
+                      <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400 shrink-0" />
                       <span className="truncate">{reg.regionName}</span>
                     </span>
                     <StatusBadge status={reg.status} size="xs" />
                   </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                    <span className="text-slate-300">{reg.providerName}</span>
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                    <span className="text-slate-700 dark:text-slate-300">{reg.providerName}</span>
                     <span>
-                      {reg.responseTime !== null ? `${reg.responseTime} ms` : 'Pending'} •{' '}
-                      {formatRelativeTime(reg.lastChecked)}
+                      {reg.responseTime !== null ? (
+                        <strong
+                          className={
+                            reg.responseTime > 350
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : reg.responseTime > 200
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-sky-700 dark:text-cyan-300'
+                          }
+                        >
+                          {reg.responseTime} ms
+                        </strong>
+                      ) : (
+                        'N/A'
+                      )}{' '}
+                      • {formatRelativeTime(reg.lastChecked)}
                     </span>
                   </div>
                 </button>

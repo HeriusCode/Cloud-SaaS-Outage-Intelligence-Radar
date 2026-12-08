@@ -12,8 +12,9 @@ export const STATUS_META = {
     viLabel: 'Hoạt động tốt',
     hex: '#10b981',
     dotClass: 'bg-emerald-500',
-    badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    textClass: 'text-emerald-400',
+    badgeClass:
+      'bg-emerald-500/15 text-emerald-700 border-emerald-500/35 dark:text-emerald-400 dark:border-emerald-500/30',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
     borderClass: 'border-emerald-500/40',
   },
   degraded: {
@@ -22,8 +23,9 @@ export const STATUS_META = {
     viLabel: 'Suy giảm hiệu năng',
     hex: '#f59e0b',
     dotClass: 'bg-amber-500',
-    badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    textClass: 'text-amber-400',
+    badgeClass:
+      'bg-amber-500/15 text-amber-700 border-amber-500/35 dark:text-amber-400 dark:border-amber-500/30',
+    textClass: 'text-amber-600 dark:text-amber-400',
     borderClass: 'border-amber-500/40',
   },
   outage: {
@@ -32,9 +34,10 @@ export const STATUS_META = {
     viLabel: 'Gián đoạn dịch vụ',
     hex: '#ef4444',
     dotClass: 'bg-red-500',
-    badgeClass: 'bg-red-500/15 text-red-400 border-red-500/30',
-    textClass: 'text-red-400',
-    borderClass: 'border-red-500/40',
+    badgeClass:
+      'bg-rose-500/15 text-rose-700 border-rose-500/35 dark:text-rose-400 dark:border-rose-500/30',
+    textClass: 'text-rose-600 dark:text-rose-400',
+    borderClass: 'border-rose-500/40',
   },
   unknown: {
     key: 'unknown',
@@ -42,8 +45,9 @@ export const STATUS_META = {
     viLabel: 'Chưa xác định',
     hex: '#64748b',
     dotClass: 'bg-slate-500',
-    badgeClass: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
-    textClass: 'text-slate-400',
+    badgeClass:
+      'bg-slate-500/15 text-slate-700 border-slate-400/40 dark:text-slate-300 dark:border-slate-500/30',
+    textClass: 'text-slate-600 dark:text-slate-400',
     borderClass: 'border-slate-500/40',
   },
 };
@@ -52,26 +56,30 @@ export const SEVERITY_META = {
   critical: {
     key: 'critical',
     label: 'Critical',
-    badgeClass: 'bg-red-500/20 text-red-300 border-red-500/40',
-    textClass: 'text-red-400',
+    badgeClass:
+      'bg-rose-500/15 text-rose-700 border-rose-500/40 dark:bg-rose-500/20 dark:text-rose-300',
+    textClass: 'text-rose-600 dark:text-rose-400',
   },
   high: {
     key: 'high',
     label: 'High',
-    badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/40',
-    textClass: 'text-orange-400',
+    badgeClass:
+      'bg-orange-500/15 text-orange-700 border-orange-500/40 dark:bg-orange-500/20 dark:text-orange-300',
+    textClass: 'text-orange-600 dark:text-orange-400',
   },
   medium: {
     key: 'medium',
     label: 'Medium',
-    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-    textClass: 'text-amber-400',
+    badgeClass:
+      'bg-amber-500/15 text-amber-700 border-amber-500/40 dark:bg-amber-500/20 dark:text-amber-300',
+    textClass: 'text-amber-600 dark:text-amber-400',
   },
   low: {
     key: 'low',
     label: 'Low',
-    badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-    textClass: 'text-cyan-400',
+    badgeClass:
+      'bg-sky-500/15 text-sky-700 border-sky-500/40 dark:bg-cyan-500/20 dark:text-cyan-300',
+    textClass: 'text-sky-700 dark:text-cyan-400',
   },
 };
 
@@ -82,7 +90,17 @@ export function normalizeStatus(rawStatus) {
   if (['operational', 'healthy', 'up', 'ok', 'online', 'normal'].includes(val)) {
     return SERVICE_STATUS.OPERATIONAL;
   }
-  if (['degraded', 'degraded_performance', 'partial_outage', 'warning', 'slow', 'investigating', 'monitoring'].includes(val)) {
+  if (
+    [
+      'degraded',
+      'degraded_performance',
+      'partial_outage',
+      'warning',
+      'slow',
+      'investigating',
+      'monitoring',
+    ].includes(val)
+  ) {
     return SERVICE_STATUS.DEGRADED;
   }
   if (['outage', 'major_outage', 'down', 'critical', 'offline', 'disrupted'].includes(val)) {
@@ -116,29 +134,34 @@ export function getIncidentStatusBadge(incidentStatus) {
   if (val === 'resolved' || val === 'completed') {
     return {
       label: incidentStatus || 'Resolved',
-      className: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+      className:
+        'bg-emerald-500/15 text-emerald-700 border-emerald-500/35 dark:text-emerald-400 dark:border-emerald-500/30',
     };
   }
   if (val === 'monitoring') {
     return {
       label: incidentStatus || 'Monitoring',
-      className: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      className:
+        'bg-sky-500/15 text-sky-700 border-sky-500/35 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/30',
     };
   }
   if (val === 'identified') {
     return {
       label: incidentStatus || 'Identified',
-      className: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      className:
+        'bg-amber-500/15 text-amber-700 border-amber-500/35 dark:text-amber-300 dark:border-amber-500/30',
     };
   }
   if (val === 'investigating' || val === 'open' || val === 'active') {
     return {
       label: incidentStatus || 'Investigating',
-      className: 'bg-red-500/15 text-red-300 border-red-500/30',
+      className:
+        'bg-rose-500/15 text-rose-700 border-rose-500/35 dark:text-rose-300 dark:border-rose-500/30',
     };
   }
   return {
     label: incidentStatus || 'Unknown',
-    className: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+    className:
+      'bg-slate-500/15 text-slate-700 border-slate-400/40 dark:text-slate-300 dark:border-slate-500/30',
   };
 }

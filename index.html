@@ -9,14 +9,29 @@
       content="CLOUD OUTAGE RADAR - Global Cloud Infrastructure & SaaS Service Intelligence Dashboard"
     />
     <title>CLOUD OUTAGE RADAR | Global Cloud Infrastructure & SaaS Service Intelligence</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cloud_radar_theme');
+          var root = document.documentElement;
+          if (saved === 'light') {
+            root.classList.remove('dark');
+            root.classList.add('light');
+          } else {
+            root.classList.remove('light');
+            root.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-noc-bg text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <body class="antialiased selection:bg-sky-500/25 selection:text-sky-900 dark:selection:bg-cyan-500/30 dark:selection:text-cyan-200">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -10,38 +10,41 @@ import {
   ReferenceLine,
 } from 'recharts';
 import EmptyState from './EmptyState.jsx';
+import { useMonitoring } from '../hooks/useMonitoring.js';
 
 const KNOWN_SERIES = {
   aws: { name: 'AWS', color: '#f59e0b' },
-  azure: { name: 'Azure', color: '#38bdf8' },
+  azure: { name: 'Azure', color: '#0ea5e9' },
   gcp: { name: 'Google Cloud', color: '#10b981' },
   cloudflare: { name: 'Cloudflare', color: '#f43f5e' },
-  github: { name: 'GitHub', color: '#a855f7' },
+  github: { name: 'GitHub', color: '#8b5cf6' },
   gitlab: { name: 'GitLab', color: '#fb7185' },
-  discord: { name: 'Discord', color: '#818cf8' },
+  discord: { name: 'Discord', color: '#6366f1' },
 };
 
-const FALLBACK_COLORS = ['#22d3ee', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#a855f7'];
+const FALLBACK_COLORS = ['#06b6d4', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6'];
 const IGNORED_KEYS = new Set(['timestamp', 'timeLabel', 'time', 'date']);
 
 function CustomTelemetryTooltip({ active, payload, label }) {
   if (!active || !payload || !payload.length) return null;
 
   return (
-    <div className="rounded-xl bg-[#081225]/95 backdrop-blur-md border border-cyan-400/35 p-3 shadow-2xl text-xs space-y-1.5 min-w-[170px]">
-      <div className="font-mono font-bold text-cyan-300 border-b border-slate-800 pb-1">
+    <div className="rounded-xl bg-white/95 dark:bg-[#081225]/95 backdrop-blur-md border border-slate-200 dark:border-cyan-400/35 p-3 shadow-xl dark:shadow-2xl text-xs space-y-1.5 min-w-[170px]">
+      <div className="font-mono font-bold text-sky-700 dark:text-cyan-300 border-b border-slate-200 dark:border-slate-800 pb-1">
         Timeframe: {label}
       </div>
       {payload.map((entry) => (
         <div key={entry.dataKey} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-slate-200">
+          <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium">
             <span
               className="w-2 h-2 rounded-full"
               style={{ backgroundColor: entry.color, boxShadow: `0 0 6px ${entry.color}` }}
             />
             {entry.name}
           </span>
-          <span className="font-mono font-bold text-white">{entry.value} ms</span>
+          <span className="font-mono font-bold text-slate-900 dark:text-white">
+            {entry.value} ms
+          </span>
         </div>
       ))}
     </div>
@@ -53,6 +56,8 @@ export default function ResponseTimeChart({
   singleSeriesName = null,
   height = 295,
 }) {
+  const { theme } = useMonitoring();
+  const isLight = theme === 'light';
   const [hiddenKeys, setHiddenKeys] = useState(() => new Set());
 
   if (!Array.isArray(data) || data.length === 0) {
@@ -101,6 +106,9 @@ export default function ResponseTimeChart({
     });
   };
 
+  const singleStroke = isLight ? '#0284c7' : '#22d3ee';
+  const dotBorder = isLight ? '#ffffff' : '#050a15';
+
   return (
     <div className="w-full space-y-2.5">
       {/* Interactive Provider Filter Chips */}
@@ -113,15 +121,18 @@ export default function ResponseTimeChart({
                 key={s.key}
                 type="button"
                 onClick={() => toggleSeries(s.key)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
                   hidden
-                    ? 'bg-slate-900/50 border-slate-800 text-slate-500 opacity-55'
-                    : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:border-cyan-500/40'
+                    ? 'bg-slate-100/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-60'
+                    : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-900/90 border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-200 dark:hover:border-cyan-500/40'
                 }`}
               >
                 <span
                   className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: s.color, boxShadow: hidden ? 'none' : `0 0 6px ${s.color}` }}
+                  style={{
+                    backgroundColor: s.color,
+                    boxShadow: hidden ? 'none' : `0 0 6px ${s.color}`,
+                  }}
                 />
                 {s.name}
               </button>
@@ -135,28 +146,32 @@ export default function ResponseTimeChart({
           <AreaChart data={data} margin={{ top: 10, right: 14, left: -4, bottom: 4 }}>
             <defs>
               <linearGradient id="gradSingle" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.38} />
-                <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.0} />
+                <stop offset="5%" stopColor={singleStroke} stopOpacity={isLight ? 0.25 : 0.38} />
+                <stop offset="95%" stopColor={singleStroke} stopOpacity={0.0} />
               </linearGradient>
               {detectedSeries.map((s) => (
                 <linearGradient key={s.key} id={`grad-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={s.color} stopOpacity={0.28} />
+                  <stop offset="5%" stopColor={s.color} stopOpacity={isLight ? 0.2 : 0.28} />
                   <stop offset="95%" stopColor={s.color} stopOpacity={0.0} />
                 </linearGradient>
               ))}
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" stroke="#162744" vertical={false} />
+            <CartesianGrid
+              strokeDasharray="3 3"
+              stroke={isLight ? '#e2e8f0' : '#162744'}
+              vertical={false}
+            />
             <XAxis
               dataKey={xKey}
-              stroke="#475569"
-              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              stroke={isLight ? '#94a3b8' : '#475569'}
+              tick={{ fill: isLight ? '#475569' : '#94a3b8', fontSize: 11 }}
               tickLine={false}
               axisLine={false}
             />
             <YAxis
-              stroke="#475569"
-              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              stroke={isLight ? '#94a3b8' : '#475569'}
+              tick={{ fill: isLight ? '#475569' : '#94a3b8', fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               unit=" ms"
@@ -166,14 +181,15 @@ export default function ResponseTimeChart({
 
             <ReferenceLine
               y={250}
-              stroke="#f59e0b"
+              stroke={isLight ? '#d97706' : '#f59e0b'}
               strokeDasharray="4 4"
-              strokeOpacity={0.55}
+              strokeOpacity={0.65}
               label={{
                 value: 'SLA 250ms',
                 position: 'insideTopRight',
-                fill: '#fbbf24',
+                fill: isLight ? '#b45309' : '#fbbf24',
                 fontSize: 10,
+                fontWeight: 600,
               }}
             />
 
@@ -182,11 +198,11 @@ export default function ResponseTimeChart({
                 type="monotone"
                 dataKey={singleKey}
                 name={singleSeriesName || 'Response Time'}
-                stroke="#22d3ee"
+                stroke={singleStroke}
                 strokeWidth={2.6}
                 fillOpacity={1}
                 fill="url(#gradSingle)"
-                activeDot={{ r: 5, fill: '#22d3ee', stroke: '#050a15', strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: singleStroke, stroke: dotBorder, strokeWidth: 2 }}
               />
             ) : (
               detectedSeries
@@ -201,7 +217,7 @@ export default function ResponseTimeChart({
                     strokeWidth={2.2}
                     fillOpacity={1}
                     fill={`url(#grad-${series.key})`}
-                    activeDot={{ r: 4, fill: series.color, stroke: '#050a15', strokeWidth: 2 }}
+                    activeDot={{ r: 4, fill: series.color, stroke: dotBorder, strokeWidth: 2 }}
                   />
                 ))
             )}

@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Bộ biểu tượng Vector SVG sắc nét cho các nhà cung cấp Cloud & SaaS
+ * Bộ biểu tượng Vector SVG sắc nét cho các nhà cung cấp Cloud & SaaS (Hỗ trợ cả Light & Dark Mode)
  */
 export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' }) {
   const key = String(providerId || name).toLowerCase();
@@ -9,20 +9,20 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('aws') || key.includes('amazon')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-amber-500/20 via-orange-500/10 to-slate-900 border border-amber-400/30 flex items-center justify-center shadow-inner shadow-amber-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-amber-500/20 via-orange-500/10 to-white dark:to-slate-900 border border-amber-400/45 dark:border-amber-400/30 flex items-center justify-center shadow-inner shadow-amber-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path
             d="M8 15.5L18 10L28 15.5V24.5L18 30L8 24.5V15.5Z"
-            stroke="#fbbf24"
+            stroke="#f59e0b"
             strokeWidth="2"
-            fill="rgba(245, 158, 11, 0.14)"
+            fill="rgba(245, 158, 11, 0.16)"
           />
-          <path d="M8 15.5L18 21L28 15.5" stroke="#f59e0b" strokeWidth="1.8" />
-          <path d="M18 21V30" stroke="#f59e0b" strokeWidth="1.8" />
+          <path d="M8 15.5L18 21L28 15.5" stroke="#d97706" strokeWidth="1.8" />
+          <path d="M18 21V30" stroke="#d97706" strokeWidth="1.8" />
           <path
             d="M7 27.5C13.5 31.8 22.5 31.8 29 27.5"
-            stroke="#fb923c"
+            stroke="#ea580c"
             strokeWidth="2"
             strokeLinecap="round"
           />
@@ -34,12 +34,12 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('azure') || key.includes('microsoft')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-sky-500/25 via-blue-600/10 to-slate-900 border border-sky-400/35 flex items-center justify-center shadow-inner shadow-sky-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-sky-500/20 via-blue-600/10 to-white dark:to-slate-900 border border-sky-400/45 dark:border-sky-400/35 flex items-center justify-center shadow-inner shadow-sky-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
-          <path d="M15.5 7L7 26H14L19.5 13.5L15.5 7Z" fill="#38bdf8" />
+          <path d="M15.5 7L7 26H14L19.5 13.5L15.5 7Z" fill="#0ea5e9" />
           <path d="M20.2 9.5L15.2 21.5L21.5 27H29.5L20.2 9.5Z" fill="#0284c7" />
-          <path d="M14 26L21.5 27L17.8 22.2L14 26Z" fill="#7dd3fc" />
+          <path d="M14 26L21.5 27L17.8 22.2L14 26Z" fill="#38bdf8" />
         </svg>
       </div>
     );
@@ -48,7 +48,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('gcp') || key.includes('google')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-blue-500/20 via-emerald-500/10 to-slate-900 border border-blue-400/35 flex items-center justify-center shadow-inner shadow-blue-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-blue-500/20 via-emerald-500/10 to-white dark:to-slate-900 border border-blue-400/45 dark:border-blue-400/35 flex items-center justify-center shadow-inner shadow-blue-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path
@@ -59,7 +59,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
           />
           <path
             d="M10.6 17.2A5.5 5.5 0 0 0 12 28H18"
-            stroke="#facc15"
+            stroke="#eab308"
             strokeWidth="3.2"
             strokeLinecap="round"
           />
@@ -78,17 +78,17 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('cloudflare')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-orange-500/25 via-amber-500/10 to-slate-900 border border-orange-400/35 flex items-center justify-center shadow-inner shadow-orange-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-orange-500/20 via-amber-500/10 to-white dark:to-slate-900 border border-orange-400/45 dark:border-orange-400/35 flex items-center justify-center shadow-inner shadow-orange-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path
             d="M10.5 25.5H26.5C29 25.5 31 23.5 31 21C31 18.7 29.2 16.8 27 16.6C26.1 12.8 22.7 10 18.6 10C14.1 10 10.4 13.5 10.2 18C7.8 18.3 6 20.3 6 22.8C6 24.3 8 25.5 10.5 25.5Z"
             fill="#f97316"
-            fillOpacity="0.88"
+            fillOpacity="0.92"
           />
           <path
             d="M23 15.5L20.5 21H24.5L22 26"
-            stroke="#fde68a"
+            stroke="#fef08a"
             strokeWidth="1.8"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -101,9 +101,9 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('github')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-slate-300/20 via-slate-500/10 to-slate-900 border border-slate-400/35 flex items-center justify-center shadow-inner shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-slate-400/20 via-slate-500/10 to-white dark:to-slate-900 border border-slate-400/45 dark:border-slate-400/35 flex items-center justify-center shadow-inner shrink-0`}
       >
-        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-slate-100">
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-slate-800 dark:fill-slate-100">
           <path
             fillRule="evenodd"
             clipRule="evenodd"
@@ -117,7 +117,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('gitlab')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-rose-500/25 via-orange-500/10 to-slate-900 border border-rose-400/35 flex items-center justify-center shadow-inner shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-rose-500/20 via-orange-500/10 to-white dark:to-slate-900 border border-rose-400/45 dark:border-rose-400/35 flex items-center justify-center shadow-inner shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path d="M18 29L24.5 14H11.5L18 29Z" fill="#e11d48" />
@@ -133,7 +133,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('discord')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-indigo-500/25 via-violet-500/10 to-slate-900 border border-indigo-400/35 flex items-center justify-center shadow-inner shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-indigo-500/20 via-violet-500/10 to-white dark:to-slate-900 border border-indigo-400/45 dark:border-indigo-400/35 flex items-center justify-center shadow-inner shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <rect
@@ -143,15 +143,15 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
             height="16"
             rx="6"
             fill="#6366f1"
-            fillOpacity="0.3"
-            stroke="#818cf8"
+            fillOpacity="0.25"
+            stroke="#6366f1"
             strokeWidth="2"
           />
-          <circle cx="14" cy="18" r="2.1" fill="#c7d2fe" />
-          <circle cx="22" cy="18" r="2.1" fill="#c7d2fe" />
+          <circle cx="14" cy="18" r="2.1" fill="#6366f1" />
+          <circle cx="22" cy="18" r="2.1" fill="#6366f1" />
           <path
             d="M13 23C16 24.5 20 24.5 23 23"
-            stroke="#a5b4fc"
+            stroke="#818cf8"
             strokeWidth="1.8"
             strokeLinecap="round"
           />
@@ -162,14 +162,14 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
 
   return (
     <div
-      className={`${className} rounded-xl bg-gradient-to-br from-cyan-500/25 via-blue-500/10 to-slate-900 border border-cyan-400/35 flex items-center justify-center shrink-0`}
+      className={`${className} rounded-xl bg-gradient-to-br from-cyan-500/20 via-blue-500/10 to-white dark:to-slate-900 border border-cyan-400/45 dark:border-cyan-400/35 flex items-center justify-center shrink-0`}
     >
       <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
         <path
           d="M11 24H25A4.5 4.5 0 0 0 25.5 15.1A6.5 6.5 0 0 0 13 13.8A4.8 4.8 0 0 0 11 24Z"
-          stroke="#22d3ee"
+          stroke="#0891b2"
           strokeWidth="2"
-          fill="rgba(6, 182, 212, 0.15)"
+          fill="rgba(6, 182, 212, 0.16)"
         />
       </svg>
     </div>
@@ -187,10 +187,10 @@ export function BrandLogo({ size = 'md', showGlow = true }) {
   return (
     <div className={`relative ${dim} shrink-0 flex items-center justify-center group`}>
       {showGlow && (
-        <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-tr from-cyan-500/40 via-sky-500/25 to-indigo-500/40 blur-md opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none" />
+        <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-tr from-cyan-500/35 via-sky-500/20 to-indigo-500/35 blur-md opacity-70 dark:opacity-90 group-hover:opacity-100 transition-opacity pointer-events-none" />
       )}
       <div
-        className={`relative ${dim} rounded-xl bg-gradient-to-br from-[#0c1a32] via-[#071020] to-[#0f2342] border border-cyan-400/45 shadow-lg shadow-cyan-950/70 flex items-center justify-center overflow-hidden`}
+        className={`relative ${dim} rounded-xl bg-gradient-to-br from-[#0c1a32] via-[#071020] to-[#0f2342] border border-sky-500/50 dark:border-cyan-400/45 shadow-md dark:shadow-lg dark:shadow-cyan-950/70 flex items-center justify-center overflow-hidden`}
       >
         <svg viewBox="0 0 120 120" className="w-full h-full p-1" fill="none">
           <defs>
@@ -205,18 +205,15 @@ export function BrandLogo({ size = 'md', showGlow = true }) {
             </linearGradient>
           </defs>
 
-          {/* Vòng quỹ đạo Radar */}
-          <circle cx="60" cy="60" r="48" stroke="#22d3ee" strokeOpacity="0.24" strokeWidth="1.8" strokeDasharray="5 4" />
-          <circle cx="60" cy="60" r="34" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="1.6" />
-          <circle cx="60" cy="60" r="20" stroke="#818cf8" strokeOpacity="0.28" strokeWidth="1.4" />
+          <circle cx="60" cy="60" r="48" stroke="#22d3ee" strokeOpacity="0.26" strokeWidth="1.8" strokeDasharray="5 4" />
+          <circle cx="60" cy="60" r="34" stroke="#38bdf8" strokeOpacity="0.38" strokeWidth="1.6" />
+          <circle cx="60" cy="60" r="20" stroke="#818cf8" strokeOpacity="0.3" strokeWidth="1.4" />
 
-          {/* Tia quét Radar chuyển động */}
           <g className="origin-center animate-[spin_7s_linear_infinite]">
             <path d="M60 60 L94 26 A48 48 0 0 1 108 60 Z" fill="url(#brandSweep)" />
             <line x1="60" y1="60" x2="95" y2="25" stroke="#67e8f9" strokeWidth="2.4" strokeLinecap="round" />
           </g>
 
-          {/* Biểu tượng Đám mây Trung tâm */}
           <path
             d="M42 75H78C84.6 75 90 69.6 90 63C90 56.9 85.4 51.8 79.4 51.1C77.5 43 70.2 37 61.5 37C51.4 37 43.1 45.2 43.1 55.3C37.9 56 34 60.5 34 66C34 71 37.6 75 42 75Z"
             fill="#081426"
@@ -226,7 +223,6 @@ export function BrandLogo({ size = 'md', showGlow = true }) {
             strokeLinejoin="round"
           />
 
-          {/* Hạt tín hiệu giám sát */}
           <circle cx="60" cy="59" r="5" fill="#22d3ee" />
           <circle cx="90" cy="30" r="4.5" fill="#10b981" />
           <circle cx="31" cy="38" r="3.5" fill="#38bdf8" />
