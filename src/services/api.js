@@ -12,8 +12,12 @@ import {
 import { normalizeStatus, normalizeSeverity } from '../utils/statusHelper.js';
 
 const STORAGE_STRICT_API_KEY = 'cloud_radar_strict_backend';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const API_PATH_PREFIX = API_BASE_URL ? '' : '/api';
 
-export const ENV_API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+export const ENV_API_URL = (
+  API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000'
+).replace(/\/+$/, '');
 export const ENV_API_TIMEOUT = Number(import.meta.env.VITE_API_TIMEOUT) || 10000;
 export const ENV_STRICT_DEFAULT =
   String(import.meta.env.VITE_STRICT_BACKEND ?? 'false').toLowerCase() === 'true';
@@ -282,7 +286,7 @@ export const monitoringApi = {
   async getDashboardSummary({ signal } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/dashboard/summary', { signal: sig });
+        const res = await apiClient.get(`${API_PATH_PREFIX}/dashboard/summary`, { signal: sig });
         const raw = unwrapObject(res.data);
         return {
           totalProviders: Number(raw.totalProviders ?? raw.total_providers ?? 0),
@@ -303,7 +307,7 @@ export const monitoringApi = {
   async getProviders({ signal } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/providers', { signal: sig });
+        const res = await apiClient.get(`${API_PATH_PREFIX}/providers`, { signal: sig });
         return unwrapArray(res.data).map(normalizeProvider);
       },
       () => INITIAL_PROVIDERS.map(normalizeProvider),
@@ -314,7 +318,7 @@ export const monitoringApi = {
   async getServices({ signal, params } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/services', { signal: sig, params });
+        const res = await apiClient.get(`${API_PATH_PREFIX}/services`, { signal: sig, params });
         return unwrapArray(res.data).map(normalizeService);
       },
       () => INITIAL_SERVICES.map(normalizeService),
@@ -325,7 +329,10 @@ export const monitoringApi = {
   async getServiceById(id, { signal } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get(`/api/services/${encodeURIComponent(id)}`, { signal: sig });
+        const res = await apiClient.get(
+          `${API_PATH_PREFIX}/services/${encodeURIComponent(id)}`,
+          { signal: sig }
+        );
         const obj = unwrapObject(res.data);
         return Object.keys(obj).length ? normalizeService(obj) : null;
       },
@@ -340,7 +347,7 @@ export const monitoringApi = {
   async getMonitoringRegions({ signal } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/monitoring/regions', { signal: sig });
+        const res = await apiClient.get(`${API_PATH_PREFIX}/monitoring/regions`, { signal: sig });
         return unwrapArray(res.data)
           .map(normalizeRegionPoint)
           .filter((r) => r.lat !== null && r.lng !== null);
@@ -354,7 +361,7 @@ export const monitoringApi = {
   async getIncidents({ signal, params } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/incidents', { signal: sig, params });
+        const res = await apiClient.get(`${API_PATH_PREFIX}/incidents`, { signal: sig, params });
         return unwrapArray(res.data).map(normalizeIncident);
       },
       () => INITIAL_INCIDENTS.map(normalizeIncident),
@@ -365,7 +372,10 @@ export const monitoringApi = {
   async getIncidentById(id, { signal } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get(`/api/incidents/${encodeURIComponent(id)}`, { signal: sig });
+        const res = await apiClient.get(
+          `${API_PATH_PREFIX}/incidents/${encodeURIComponent(id)}`,
+          { signal: sig }
+        );
         const obj = unwrapObject(res.data);
         return Object.keys(obj).length ? normalizeIncident(obj) : null;
       },
@@ -380,7 +390,7 @@ export const monitoringApi = {
   async getDependencies({ signal } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/dependencies', { signal: sig });
+        const res = await apiClient.get(`${API_PATH_PREFIX}/dependencies`, { signal: sig });
         const raw = unwrapObject(res.data);
         const nodes = Array.isArray(raw.nodes)
           ? raw.nodes.map((n, index) => ({
@@ -429,7 +439,7 @@ export const monitoringApi = {
   async getAlerts({ signal } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/alerts', { signal: sig });
+        const res = await apiClient.get(`${API_PATH_PREFIX}/alerts`, { signal: sig });
         return unwrapArray(res.data).map(normalizeAlert);
       },
       () => INITIAL_ALERTS.map(normalizeAlert),
@@ -440,7 +450,7 @@ export const monitoringApi = {
   async getResponseTimeMetrics({ signal, providerId } = {}) {
     return requestWithFallback(
       async (sig) => {
-        const res = await apiClient.get('/api/metrics/response-time', {
+        const res = await apiClient.get(`${API_PATH_PREFIX}/metrics/response-time`, {
           signal: sig,
           params: providerId ? { provider_id: providerId } : undefined,
         });
@@ -462,7 +472,7 @@ export const monitoringApi = {
 
   async pingBackend({ signal } = {}) {
     const start = performance.now();
-    await apiClient.get('/api/dashboard/summary', { signal });
+    await apiClient.get(`${API_PATH_PREFIX}/dashboard/summary`, { signal });
     backendReachableCache = { checkedAt: Date.now(), online: true };
     return Math.round(performance.now() - start);
   },

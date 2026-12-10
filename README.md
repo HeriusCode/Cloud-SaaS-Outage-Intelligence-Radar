@@ -157,13 +157,14 @@ npm run dev
 Toàn bộ kết nối API được quản lý tập trung tại `src/services/api.js` thông qua biến môi trường trong file `.env`:
 
 ```env
-VITE_API_URL=http://localhost:8000
+VITE_API_BASE_URL=http://localhost:8000/api/v1
 VITE_DEMO_MODE=false
 VITE_API_TIMEOUT=10000
 VITE_DEFAULT_REFRESH_SECONDS=30
 ```
 
-- `VITE_API_URL`: Địa chỉ máy chủ Backend của nhóm (ví dụ `http://localhost:8000` hoặc `http://192.168.1.50:8000`).
+- `VITE_API_BASE_URL`: URL gốc của Backend API, bao gồm tiền tố phiên bản (ví dụ `http://localhost:8000/api/v1`).
+- `VITE_API_URL`: Cấu hình tương thích cũ cho địa chỉ máy chủ Backend không có tiền tố phiên bản.
 - `VITE_DEMO_MODE`: Đặt `false` để Frontend lấy dữ liệu thật hoàn toàn từ Backend API.
 - `VITE_API_TIMEOUT`: Thời gian chờ tối đa cho mỗi request (mặc định `10000` ms = 10 giây).
 - Ngoài ra, tại trang **Settings (`/settings`)**, người vận hành có thể nhấn nút **"Kiểm tra kết nối Backend thật ngay"** để đo độ trễ phản hồi trực tiếp tới `/api/dashboard/summary`.

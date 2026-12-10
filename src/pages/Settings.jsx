@@ -216,7 +216,7 @@ export default function Settings() {
 
           <div className="space-y-2.5 text-xs font-mono">
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400">VITE_API_URL:</span>
+              <span className="text-slate-500 dark:text-slate-400">VITE_API_BASE_URL:</span>
               <span className="text-sky-700 dark:text-cyan-300 font-semibold break-all">
                 {ENV_API_URL}
               </span>
