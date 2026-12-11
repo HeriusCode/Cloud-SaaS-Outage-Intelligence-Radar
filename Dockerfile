@@ -6,9 +6,10 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 # Cho phép truyền cấu hình môi trường lúc build Docker Image
+# Mặc định dùng đường dẫn tương đối "/" để gọi "/api/*" qua cùng domain Nginx / Reverse Proxy / Ngrok
 ARG VITE_API_BASE_URL=""
-ARG VITE_API_URL=http://localhost:8000
-ARG VITE_API_TIMEOUT=10000
+ARG VITE_API_URL=/
+ARG VITE_API_TIMEOUT=15000
 ARG VITE_DEFAULT_REFRESH_SECONDS=30
 
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}

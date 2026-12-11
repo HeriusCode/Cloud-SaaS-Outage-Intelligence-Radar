@@ -1,14 +1,31 @@
 import axios from 'axios';
 import { normalizeStatus, normalizeSeverity } from '../utils/statusHelper.js';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-export const API_PATH_PREFIX = API_BASE_URL ? '' : '/api';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const RAW_API_URL = (import.meta.env.VITE_API_URL || '').trim();
 
-export const ENV_API_URL = (
-  API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  'http://localhost:8000'
-).replace(/\/+$/, '');
+function resolveApiBaseUrl() {
+  const candidate = (
+    API_BASE_URL ||
+    RAW_API_URL ||
+    (import.meta.env.DEV ? 'http://localhost:8000' : '')
+  ).replace(/\/+$/, '');
+
+  // Nếu trang web đang mở qua domain public (vd: ngrok / IP máy chủ) mà cấu hình nhầm localhost thì tự chuyển về relative "/api" cùng origin
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(candidate)
+  ) {
+    return '';
+  }
+
+  return candidate;
+}
+
+export const ENV_API_URL = resolveApiBaseUrl();
+export const API_PATH_PREFIX = API_BASE_URL && ENV_API_URL ? '' : '/api';
 
 export const DISPLAY_API_URL =
   ENV_API_URL ||
