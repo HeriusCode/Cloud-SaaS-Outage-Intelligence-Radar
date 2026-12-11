@@ -16,7 +16,7 @@ import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { ProviderEmblem } from '../assets/providerIcons.jsx';
-import { monitoringApi } from '../services/api.js';
+import { matchesProviderIdentity, monitoringApi } from '../services/api.js';
 import { useMonitoringResource } from '../hooks/useMonitoring.js';
 import { formatRelativeTime } from '../utils/formatDate.js';
 
@@ -26,11 +26,37 @@ export default function ProviderDetails() {
 
   const fetchProviderBundle = useCallback(
     async ({ signal }) => {
+      const providersPromise = monitoringApi.getProviders({ signal });
+      const servicesPromise = monitoringApi.getServices({ signal });
+      const incidentsPromise = monitoringApi.getIncidents({ signal });
+
+      const rawParam = String(id || '').trim();
+      const isDirectNumericId = /^\d+$/.test(rawParam);
+
+      let metricsPromise;
+      if (isDirectNumericId) {
+        metricsPromise = monitoringApi.getResponseTimeMetrics({
+          signal,
+          providerId: rawParam,
+        });
+      } else {
+        metricsPromise = providersPromise
+          .then((list) => {
+            const matched =
+              list.find((p) => matchesProviderIdentity(p, rawParam, rawParam)) || list[0];
+            return monitoringApi.getResponseTimeMetrics({
+              signal,
+              providerId: matched?.id || undefined,
+            });
+          })
+          .catch(() => monitoringApi.getResponseTimeMetrics({ signal }));
+      }
+
       const settled = await Promise.allSettled([
-        monitoringApi.getProviders({ signal }),
-        monitoringApi.getServices({ signal }),
-        monitoringApi.getIncidents({ signal }),
-        monitoringApi.getResponseTimeMetrics({ signal, providerId: id }),
+        providersPromise,
+        servicesPromise,
+        incidentsPromise,
+        metricsPromise,
       ]);
       if (settled.every((r) => r.status === 'rejected')) {
         throw settled[0].reason;
@@ -51,23 +77,37 @@ export default function ProviderDetails() {
   const currentProvider = useMemo(() => {
     if (!providers.length) return null;
     return (
-      providers.find((p) => p.id.toLowerCase() === String(id || '').toLowerCase()) || providers[0]
+      providers.find((p) => matchesProviderIdentity(p, id, id)) || providers[0]
     );
   }, [providers, id]);
 
   const providerServices = useMemo(() => {
     if (!currentProvider) return [];
-    return (data?.services || []).filter(
-      (s) => s.providerId.toLowerCase() === currentProvider.id.toLowerCase()
+    return (data?.services || []).filter((s) =>
+      matchesProviderIdentity(currentProvider, s.providerId, s.providerName)
     );
   }, [data?.services, currentProvider]);
 
   const providerIncidents = useMemo(() => {
     if (!currentProvider) return [];
-    return (data?.incidents || []).filter(
-      (inc) => inc.providerId.toLowerCase() === currentProvider.id.toLowerCase()
+    return (data?.incidents || []).filter((inc) =>
+      matchesProviderIdentity(currentProvider, inc.providerId, inc.providerName)
     );
   }, [data?.incidents, currentProvider]);
+
+  const latestServiceChecked = useMemo(() => {
+    let latest = null;
+    let latestMs = -Infinity;
+    providerServices.forEach((svc) => {
+      if (!svc.lastChecked) return;
+      const ms = new Date(svc.lastChecked).getTime();
+      if (Number.isFinite(ms) && ms > latestMs) {
+        latestMs = ms;
+        latest = svc.lastChecked;
+      }
+    });
+    return latest;
+  }, [providerServices]);
 
   if (loading && !data) {
     return <Loading message="Đang tải hồ sơ nhà cung cấp Cloud/SaaS..." />;
@@ -162,7 +202,7 @@ export default function ProviderDetails() {
               <span className="text-slate-800 dark:text-slate-200 font-medium">
                 {currentProvider.category}
               </span>{' '}
-              • Cập nhật {formatRelativeTime(currentProvider.lastChecked)}
+              • Cập nhật {formatRelativeTime(currentProvider.lastChecked || latestServiceChecked)}
             </p>
           </div>
         </div>

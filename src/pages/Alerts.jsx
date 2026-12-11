@@ -194,7 +194,9 @@ export default function Alerts() {
               <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70 text-xs sm:text-sm">
                 {paginatedAlerts.map((alert) => {
                   const isAck = String(alert.effectiveAck).toLowerCase() === 'acknowledged';
-                  const isDelivered = String(alert.deliveryStatus).toLowerCase() === 'delivered';
+                  const isDelivered = ['delivered', 'sent', 'ok', 'success'].includes(
+                    String(alert.deliveryStatus).toLowerCase()
+                  );
 
                   return (
                     <tr

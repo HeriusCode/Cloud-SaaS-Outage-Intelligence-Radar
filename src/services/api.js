@@ -10,7 +10,11 @@ export const ENV_API_URL = (
   'http://localhost:8000'
 ).replace(/\/+$/, '');
 
-export const ENV_API_TIMEOUT = Number(import.meta.env.VITE_API_TIMEOUT) || 10000;
+export const DISPLAY_API_URL =
+  ENV_API_URL ||
+  (typeof window !== 'undefined' ? `${window.location.origin}${API_PATH_PREFIX}` : API_PATH_PREFIX);
+
+export const ENV_API_TIMEOUT = Number(import.meta.env.VITE_API_TIMEOUT) || 15000;
 
 export const apiClient = axios.create({
   baseURL: ENV_API_URL,
@@ -29,14 +33,14 @@ export function parseApiError(error) {
     return {
       cancelled: false,
       status: 408,
-      message: `Quá thời gian chờ phản hồi từ Backend API (${ENV_API_TIMEOUT / 1000}s) tại ${ENV_API_URL}.`,
+      message: `Quá thời gian chờ phản hồi từ Backend API (${ENV_API_TIMEOUT / 1000}s) tại ${DISPLAY_API_URL}.`,
     };
   }
   if (!error?.response) {
     return {
       cancelled: false,
       status: 0,
-      message: `Không thể kết nối tới Backend API tại ${ENV_API_URL}. Hãy kiểm tra dịch vụ Backend / Worker đã khởi chạy và mở cổng mạng (CORS / Tailscale).`,
+      message: `Không thể kết nối tới Backend API tại ${DISPLAY_API_URL}. Hãy kiểm tra dịch vụ Backend / Worker đã khởi chạy và mở cổng mạng (CORS / Tailscale).`,
     };
   }
   const status = error.response.status;
@@ -54,12 +58,43 @@ export function parseApiError(error) {
 
 const unwrapArray = (payload) => {
   if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.points)) return payload.points;
   if (Array.isArray(payload?.data)) return payload.data;
   if (Array.isArray(payload?.items)) return payload.items;
   if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.services)) return payload.services;
+  if (Array.isArray(payload?.incidents)) return payload.incidents;
+  if (Array.isArray(payload?.providers)) return payload.providers;
+  if (Array.isArray(payload?.alerts)) return payload.alerts;
+  if (Array.isArray(payload?.regions)) return payload.regions;
+  if (Array.isArray(payload?.dependencies)) return payload.dependencies;
   if (Array.isArray(payload?.workers)) return payload.workers;
   return [];
 };
+
+export function toProviderSlug(value) {
+  if (!value) return '';
+  const s = String(value).trim().toLowerCase();
+  if (s === 'google cloud' || s === 'google cloud platform' || s === 'gcp') return 'gcp';
+  if (s === 'amazon web services' || s === 'aws') return 'aws';
+  if (s === 'microsoft azure' || s === 'azure') return 'azure';
+  return s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+export function matchesProviderIdentity(provider, candidateId, candidateName) {
+  if (!provider) return false;
+  const pid = String(provider.id || '').trim().toLowerCase();
+  const pSlug = toProviderSlug(provider.shortName || provider.name);
+  const pNameSlug = toProviderSlug(provider.name);
+
+  const cId = String(candidateId || '').trim().toLowerCase();
+  const cSlug = toProviderSlug(candidateName || candidateId);
+
+  if (pid && cId && cId !== 'unknown' && pid === cId) return true;
+  if (pSlug && cSlug && (pSlug === cSlug || pNameSlug === cSlug)) return true;
+  if (pSlug && cId && (pSlug === cId || pNameSlug === cId)) return true;
+  return false;
+}
 
 const unwrapObject = (payload) => {
   if (!payload || typeof payload !== 'object') return {};
@@ -194,14 +229,29 @@ export function normalizeWorker(raw = {}) {
 
   return {
     id: String(raw.id ?? raw.worker_id ?? raw.node_id ?? 'unknown-worker'),
-    name: raw.name ?? raw.worker_name ?? hw.hostname ?? raw.hostname ?? 'Worker Node',
+    name:
+      raw.name ??
+      raw.node_name ??
+      raw.worker_name ??
+      hw.hostname ??
+      raw.hostname ??
+      'Worker Node',
     role: raw.role ?? raw.type ?? raw.worker_type ?? 'Active Probe Worker',
-    status: normalizeWorkerStatus(raw.status ?? raw.state),
+    status: normalizeWorkerStatus(
+      raw.status ??
+        raw.state ??
+        (raw.is_online === true ? 'online' : raw.is_online === false ? 'offline' : null)
+    ),
     version: raw.version ?? raw.agent_version ?? null,
     location: raw.location ?? raw.region ?? raw.zone ?? null,
     ip: raw.ip ?? raw.ip_address ?? hw.ip ?? null,
     lastHeartbeat:
-      raw.lastHeartbeat ?? raw.last_heartbeat ?? raw.last_seen ?? raw.updated_at ?? null,
+      raw.lastHeartbeat ??
+      raw.last_heartbeat ??
+      raw.last_heartbeat_at ??
+      raw.last_seen ??
+      raw.updated_at ??
+      null,
     uptime: formatUptimeValue(raw.uptime ?? raw.uptime_seconds ?? hw.uptime_seconds),
     heartbeatPingMs: toNumOrNull(
       raw.heartbeatPingMs ?? raw.heartbeat_ping_ms ?? raw.ping_ms ?? raw.latency_ms
@@ -223,7 +273,7 @@ export function normalizeWorker(raw = {}) {
     queueSize: Number(raw.queueSize ?? raw.queue_size ?? raw.pending_jobs ?? 0),
     currentTask: raw.currentTask ?? raw.current_task ?? raw.last_task ?? null,
     hardware: {
-      hostname: hw.hostname ?? raw.hostname ?? null,
+      hostname: hw.hostname ?? raw.hostname ?? raw.node_name ?? null,
       os: hw.os ?? hw.os_name ?? raw.os ?? null,
       kernel: hw.kernel ?? hw.kernel_version ?? raw.kernel ?? null,
       arch: hw.arch ?? hw.architecture ?? raw.arch ?? null,
@@ -258,6 +308,14 @@ export function normalizeWorker(raw = {}) {
 }
 
 export function normalizeProvider(raw = {}) {
+  const parsedAvg = toNumOrNull(
+    raw.avgResponseTimeMs ??
+      raw.avg_response_time_ms ??
+      raw.average_ms ??
+      raw.response_time_ms ??
+      raw.response_time
+  );
+
   return {
     id: String(raw.id ?? raw.provider_id ?? raw.slug ?? 'unknown-provider'),
     name: raw.name ?? raw.provider_name ?? 'Unknown Provider',
@@ -269,30 +327,56 @@ export function normalizeProvider(raw = {}) {
     totalServices: Number(raw.totalServices ?? raw.total_services ?? 0),
     operationalServices: Number(raw.operationalServices ?? raw.operational_services ?? 0),
     issueServices: Number(raw.issueServices ?? raw.issue_services ?? 0),
-    avgResponseTimeMs:
-      raw.avgResponseTimeMs ?? raw.avg_response_time_ms ?? raw.response_time ?? null,
+    avgResponseTimeMs: parsedAvg !== null ? Math.round(parsedAvg) : null,
     uptimePct: raw.uptimePct ?? raw.uptime_pct ?? null,
     regionsCount: Number(raw.regionsCount ?? raw.regions_count ?? 0),
-    lastChecked: raw.lastChecked ?? raw.last_checked ?? null,
+    lastChecked:
+      raw.lastChecked ??
+      raw.last_checked_at ??
+      raw.last_checked ??
+      raw.updatedAt ??
+      raw.updated_at ??
+      null,
   };
 }
 
 export function normalizeService(raw = {}) {
+  const providerName =
+    raw.providerName ??
+    raw.provider_name ??
+    (typeof raw.provider === 'string' ? raw.provider : null) ??
+    'Unknown Provider';
+  const explicitPid = raw.providerId ?? raw.provider_id;
+  const providerId =
+    explicitPid !== undefined && explicitPid !== null && explicitPid !== ''
+      ? String(explicitPid)
+      : toProviderSlug(providerName) || 'unknown';
+
+  const parsedRt = toNumOrNull(
+    raw.responseTime ??
+      raw.response_time_ms ??
+      raw.response_time ??
+      raw.latency_ms ??
+      raw.avg_response_time_ms
+  );
+
   return {
     id: String(raw.id ?? raw.service_id ?? ''),
-    providerId: String(raw.providerId ?? raw.provider_id ?? raw.provider ?? 'unknown'),
-    providerName: raw.providerName ?? raw.provider_name ?? raw.provider ?? 'Unknown Provider',
+    providerId,
+    providerName,
     serviceName: raw.serviceName ?? raw.service_name ?? raw.name ?? 'Unnamed Service',
     region: raw.region ?? raw.region_code ?? 'global',
     status: normalizeStatus(raw.status),
-    responseTime:
-      raw.responseTime !== undefined && raw.responseTime !== null
-        ? Number(raw.responseTime)
-        : raw.response_time !== undefined && raw.response_time !== null
-        ? Number(raw.response_time)
-        : null,
-    lastChecked: raw.lastChecked ?? raw.last_checked ?? null,
-    endpointType: raw.endpointType ?? raw.endpoint_type ?? 'Active Probe',
+    responseTime: parsedRt !== null ? Math.round(parsedRt) : null,
+    lastChecked:
+      raw.lastChecked ??
+      raw.last_checked_at ??
+      raw.last_checked ??
+      raw.checked_at ??
+      raw.updated_at ??
+      null,
+    endpointType:
+      raw.endpointType ?? raw.endpoint_type ?? raw.check_type ?? raw.protocol ?? 'Active Probe',
     description: raw.description ?? null,
     workerId: raw.workerId ?? raw.worker_id ?? null,
   };
@@ -301,28 +385,42 @@ export function normalizeService(raw = {}) {
 export function normalizeRegionPoint(raw = {}) {
   const lat = Number(raw.lat ?? raw.latitude);
   const lng = Number(raw.lng ?? raw.lon ?? raw.longitude);
+  const regionCode = raw.regionCode ?? raw.region_code ?? raw.code ?? raw.region ?? 'unknown';
+  const explicitProviderName =
+    raw.providerName ?? raw.provider_name ?? (typeof raw.provider === 'string' ? raw.provider : null);
+  const explicitPid = raw.providerId ?? raw.provider_id;
+  const parsedRt = toNumOrNull(
+    raw.responseTime ?? raw.response_time_ms ?? raw.response_time ?? raw.avg_response_time_ms
+  );
+
   return {
     id: String(
-      raw.id ?? raw.region_id ?? `${raw.provider_id || 'reg'}-${raw.region_code || Math.random()}`
+      raw.id ?? raw.region_id ?? `${explicitPid || 'reg'}-${regionCode || Math.random()}`
     ),
-    providerId: String(raw.providerId ?? raw.provider_id ?? 'unknown'),
-    providerName: raw.providerName ?? raw.provider_name ?? raw.provider ?? 'Unknown Provider',
-    regionCode: raw.regionCode ?? raw.region_code ?? raw.region ?? 'unknown',
+    providerId:
+      explicitPid !== undefined && explicitPid !== null && explicitPid !== ''
+        ? String(explicitPid)
+        : explicitProviderName
+        ? toProviderSlug(explicitProviderName)
+        : 'multi-cloud',
+    providerIds:
+      explicitPid !== undefined && explicitPid !== null && explicitPid !== ''
+        ? [String(explicitPid)]
+        : [],
+    providerName: explicitProviderName ?? 'Regional POP',
+    regionCode,
     regionName:
-      raw.regionName ?? raw.region_name ?? raw.name ?? raw.region ?? 'Monitoring Region',
-    continent: raw.continent ?? 'Global',
+      raw.regionName ?? raw.region_name ?? raw.name ?? raw.code ?? raw.region ?? 'Monitoring Region',
+    continent: raw.continent ?? raw.country ?? 'Global',
     lat: Number.isFinite(lat) ? lat : null,
     lng: Number.isFinite(lng) ? lng : null,
     status: normalizeStatus(raw.status),
-    responseTime:
-      raw.responseTime !== undefined && raw.responseTime !== null
-        ? Number(raw.responseTime)
-        : raw.response_time !== undefined && raw.response_time !== null
-        ? Number(raw.response_time)
-        : null,
+    hasExplicitStatus: raw.status !== undefined && raw.status !== null,
+    responseTime: parsedRt !== null ? Math.round(parsedRt) : null,
     servicesCount: Number(raw.servicesCount ?? raw.services_count ?? 0),
     activeIncidents: Number(raw.activeIncidents ?? raw.active_incidents ?? 0),
-    lastChecked: raw.lastChecked ?? raw.last_checked ?? null,
+    lastChecked:
+      raw.lastChecked ?? raw.last_checked_at ?? raw.last_checked ?? raw.updated_at ?? null,
   };
 }
 
@@ -333,20 +431,41 @@ export function normalizeIncident(raw = {}) {
   const depSrc =
     sources.dependencyAnalysis ?? sources.dependency_analysis ?? raw.dependency_impact ?? null;
 
+  const providerName =
+    raw.providerName ??
+    raw.provider_name ??
+    (typeof raw.provider === 'string' ? raw.provider : null) ??
+    'Unknown Provider';
+  const explicitPid = raw.providerId ?? raw.provider_id;
+  const providerId =
+    explicitPid !== undefined && explicitPid !== null && explicitPid !== ''
+      ? String(explicitPid)
+      : toProviderSlug(providerName) || 'unknown';
+
+  const rawAffected = raw.affectedServices ?? raw.affected_services;
+  const singleService = raw.serviceName ?? raw.service_name;
+  const affectedServices = Array.isArray(rawAffected)
+    ? rawAffected
+    : singleService
+    ? [singleService]
+    : [];
+
+  const startedAt = raw.startedAt ?? raw.started_at ?? raw.start_time ?? null;
+  const resolvedAt = raw.resolvedAt ?? raw.resolved_at ?? raw.resolved_time ?? null;
+  const updatedAt = raw.updatedAt ?? raw.updated_at ?? resolvedAt ?? startedAt ?? null;
+
   return {
     id: String(raw.id ?? raw.incident_id ?? ''),
     title: raw.title ?? raw.incident_title ?? 'Untitled Incident',
-    providerId: String(raw.providerId ?? raw.provider_id ?? raw.provider ?? 'unknown'),
-    providerName: raw.providerName ?? raw.provider_name ?? raw.provider ?? 'Unknown Provider',
-    affectedServices: Array.isArray(raw.affectedServices ?? raw.affected_services)
-      ? raw.affectedServices ?? raw.affected_services
-      : [],
+    providerId,
+    providerName,
+    affectedServices,
     severity: normalizeSeverity(raw.severity),
     status: raw.status ?? raw.incident_status ?? 'Unknown',
     serviceStatus: normalizeStatus(raw.serviceStatus ?? raw.service_status ?? raw.status),
-    startedAt: raw.startedAt ?? raw.started_at ?? raw.start_time ?? null,
-    updatedAt: raw.updatedAt ?? raw.updated_at ?? null,
-    resolvedAt: raw.resolvedAt ?? raw.resolved_at ?? raw.resolved_time ?? null,
+    startedAt,
+    updatedAt,
+    resolvedAt,
     duration: raw.duration ?? null,
     description: raw.description ?? null,
     impactAnalysis: raw.impactAnalysis ?? raw.impact_analysis ?? null,
@@ -401,19 +520,51 @@ export function normalizeIncident(raw = {}) {
 }
 
 export function normalizeAlert(raw = {}) {
+  const explicitProvider =
+    raw.providerName ??
+    raw.provider_name ??
+    (typeof raw.provider === 'string' ? raw.provider : null);
+  const explicitPid = raw.providerId ?? raw.provider_id;
+  const incidentId = raw.incidentId ?? raw.incident_id ?? null;
+
   return {
     id: String(raw.id ?? raw.alert_id ?? ''),
-    title: raw.title ?? raw.alert_title ?? 'System Alert',
-    providerId: String(raw.providerId ?? raw.provider_id ?? raw.provider ?? 'unknown'),
-    providerName: raw.providerName ?? raw.provider_name ?? raw.provider ?? 'Unknown Provider',
-    severity: normalizeSeverity(raw.severity),
+    incidentId: incidentId !== null && incidentId !== undefined ? String(incidentId) : null,
+    title:
+      raw.title ??
+      raw.alert_title ??
+      (incidentId ? `Incident Alert #${incidentId}` : 'System Alert'),
+    providerId:
+      explicitPid !== undefined && explicitPid !== null && explicitPid !== ''
+        ? String(explicitPid)
+        : explicitProvider
+        ? toProviderSlug(explicitProvider)
+        : 'unknown',
+    providerName: explicitProvider ?? null,
+    severity: raw.severity ? normalizeSeverity(raw.severity) : null,
     message: raw.message ?? '',
     channel: raw.channel ?? raw.delivery_channel ?? 'NOC Notification Channel',
-    createdAt: raw.createdAt ?? raw.created_at ?? null,
-    deliveryStatus: raw.deliveryStatus ?? raw.delivery_status ?? 'Pending',
+    recipient: raw.recipient ?? null,
+    createdAt:
+      raw.createdAt ?? raw.created_at ?? raw.sentAt ?? raw.sent_at ?? raw.timestamp ?? null,
+    deliveryStatus: raw.deliveryStatus ?? raw.delivery_status ?? raw.status ?? 'Pending',
     acknowledgementStatus:
       raw.acknowledgementStatus ?? raw.acknowledgement_status ?? 'Unacknowledged',
   };
+}
+
+function getLatestIsoTimestamp(timestamps = []) {
+  let latest = null;
+  let latestMs = -Infinity;
+  timestamps.forEach((ts) => {
+    if (!ts) return;
+    const ms = new Date(ts).getTime();
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+      latest = ts;
+    }
+  });
+  return latest;
 }
 
 /**
@@ -457,10 +608,79 @@ export const monitoringApi = {
   },
 
   async getMonitoringRegions({ signal } = {}) {
-    const res = await apiClient.get(`${API_PATH_PREFIX}/monitoring/regions`, { signal });
-    return unwrapArray(res.data)
+    const [regSettled, svcSettled] = await Promise.allSettled([
+      apiClient.get(`${API_PATH_PREFIX}/monitoring/regions`, { signal }),
+      apiClient.get(`${API_PATH_PREFIX}/services`, { signal }),
+    ]);
+
+    if (regSettled.status === 'rejected') {
+      throw regSettled.reason;
+    }
+
+    const baseRegions = unwrapArray(regSettled.value.data)
       .map(normalizeRegionPoint)
       .filter((r) => r.lat !== null && r.lng !== null);
+
+    const services =
+      svcSettled.status === 'fulfilled'
+        ? unwrapArray(svcSettled.value.data).map(normalizeService)
+        : [];
+
+    if (!services.length) return baseRegions;
+
+    return baseRegions.map((reg) => {
+      if (reg.hasExplicitStatus && reg.servicesCount > 0) return reg;
+
+      const code = String(reg.regionCode || '').trim().toLowerCase();
+      const matched = services.filter(
+        (s) => String(s.region || '').trim().toLowerCase() === code
+      );
+
+      if (!matched.length) return reg;
+
+      const hasOutage = matched.some((s) => s.status === 'outage');
+      const hasDegraded = matched.some((s) => s.status === 'degraded');
+      const hasOperational = matched.some((s) => s.status === 'operational');
+      const computedStatus = hasOutage
+        ? 'outage'
+        : hasDegraded
+        ? 'degraded'
+        : hasOperational
+        ? 'operational'
+        : reg.status;
+
+      const latencies = matched.map((s) => s.responseTime).filter((v) => v !== null);
+      const avgRt = latencies.length
+        ? Math.round(latencies.reduce((sum, v) => sum + v, 0) / latencies.length)
+        : reg.responseTime;
+
+      const providerNames = Array.from(
+        new Set(matched.map((s) => s.providerName).filter(Boolean))
+      );
+      const providerIds = Array.from(
+        new Set(matched.map((s) => s.providerId).filter((id) => id && id !== 'unknown'))
+      );
+
+      return {
+        ...reg,
+        status: reg.hasExplicitStatus ? reg.status : computedStatus,
+        responseTime: reg.responseTime ?? avgRt,
+        servicesCount: reg.servicesCount || matched.length,
+        lastChecked:
+          reg.lastChecked || getLatestIsoTimestamp(matched.map((s) => s.lastChecked)),
+        providerIds: reg.providerIds.length ? reg.providerIds : providerIds,
+        providerId:
+          reg.providerId !== 'multi-cloud'
+            ? reg.providerId
+            : providerIds.length === 1
+            ? providerIds[0]
+            : providerIds[0] || 'multi-cloud',
+        providerName:
+          reg.providerName !== 'Regional POP'
+            ? reg.providerName
+            : providerNames.join(', ') || 'Regional POP',
+      };
+    });
   },
 
   async getIncidents({ signal, params } = {}) {
@@ -478,52 +698,233 @@ export const monitoringApi = {
   },
 
   async getDependencies({ signal } = {}) {
-    const res = await apiClient.get(`${API_PATH_PREFIX}/dependencies`, { signal });
-    const raw = unwrapObject(res.data);
-    const nodes = Array.isArray(raw.nodes)
-      ? raw.nodes.map((n, index) => ({
-          id: String(n.id ?? `node-${index}`),
-          type: 'dependencyNode',
-          position:
-            n.position ?? { x: (index % 3) * 340 + 50, y: Math.floor(index / 3) * 190 + 60 },
-          data: {
-            label: n.data?.label ?? n.label ?? n.name ?? `Node ${index + 1}`,
-            category: n.data?.category ?? n.category ?? n.type ?? 'Service',
-            provider: n.data?.provider ?? n.provider ?? 'Unknown',
-            status: normalizeStatus(n.data?.status ?? n.status),
-            incidentRelated: Boolean(n.data?.incidentRelated ?? n.incident_related ?? false),
-            incidentId: n.data?.incidentId ?? n.incident_id ?? null,
-            metrics: n.data?.metrics ?? n.metrics ?? null,
-            notes: n.data?.notes ?? n.description ?? null,
-          },
-        }))
-      : [];
+    const [depSettled, svcSettled] = await Promise.allSettled([
+      apiClient.get(`${API_PATH_PREFIX}/dependencies`, { signal }),
+      apiClient.get(`${API_PATH_PREFIX}/services`, { signal }),
+    ]);
 
-    const edges = Array.isArray(raw.edges)
-      ? raw.edges.map((e, index) => ({
+    if (depSettled.status === 'rejected') {
+      throw depSettled.reason;
+    }
+
+    const payload = depSettled.value.data;
+    const raw = unwrapObject(payload);
+
+    // Trường hợp 1: Backend trả sẵn { nodes, edges }
+    if (!Array.isArray(payload) && (Array.isArray(raw.nodes) || Array.isArray(raw.edges))) {
+      const nodes = Array.isArray(raw.nodes)
+        ? raw.nodes.map((n, index) => ({
+            id: String(n.id ?? `node-${index}`),
+            type: 'dependencyNode',
+            position:
+              n.position ?? { x: (index % 3) * 340 + 50, y: Math.floor(index / 3) * 190 + 60 },
+            data: {
+              label: n.data?.label ?? n.label ?? n.name ?? `Node ${index + 1}`,
+              category: n.data?.category ?? n.category ?? n.type ?? 'Service',
+              provider: n.data?.provider ?? n.provider ?? 'Unknown',
+              status: normalizeStatus(n.data?.status ?? n.status),
+              incidentRelated: Boolean(n.data?.incidentRelated ?? n.incident_related ?? false),
+              incidentId: n.data?.incidentId ?? n.incident_id ?? null,
+              metrics: n.data?.metrics ?? n.metrics ?? null,
+              notes: n.data?.notes ?? n.description ?? null,
+            },
+          }))
+        : [];
+
+      const edges = Array.isArray(raw.edges)
+        ? raw.edges.map((e, index) => ({
+            id: String(e.id ?? `edge-${index}`),
+            source: String(e.source ?? e.source_service_id),
+            target: String(e.target ?? e.target_service_id),
+            label: e.label ?? e.relationship ?? e.dependency_type ?? '',
+            impacted: Boolean(e.impacted ?? e.incident_related ?? false),
+          }))
+        : [];
+
+      return {
+        updatedAt: raw.updatedAt ?? raw.updated_at ?? new Date().toISOString(),
+        nodes,
+        edges,
+      };
+    }
+
+    // Trường hợp 2: Backend trả mảng các cạnh [{ id, source_service_id, target_service_id, dependency_type, impact_weight }]
+    const flatLinks = unwrapArray(payload);
+    if (!flatLinks.length) {
+      return { updatedAt: new Date().toISOString(), nodes: [], edges: [] };
+    }
+
+    const services =
+      svcSettled.status === 'fulfilled'
+        ? unwrapArray(svcSettled.value.data).map(normalizeService)
+        : [];
+    const svcById = new Map(services.map((s) => [String(s.id), s]));
+
+    const referencedIds = [];
+    const seenIds = new Set();
+    const inDegree = new Map();
+    const adjacency = new Map();
+
+    flatLinks.forEach((link) => {
+      const src = String(link.source ?? link.source_service_id ?? '');
+      const dst = String(link.target ?? link.target_service_id ?? '');
+      if (!src || !dst) return;
+      if (!seenIds.has(src)) {
+        seenIds.add(src);
+        referencedIds.push(src);
+      }
+      if (!seenIds.has(dst)) {
+        seenIds.add(dst);
+        referencedIds.push(dst);
+      }
+      inDegree.set(src, inDegree.get(src) ?? 0);
+      inDegree.set(dst, (inDegree.get(dst) ?? 0) + 1);
+      if (!adjacency.has(src)) adjacency.set(src, []);
+      adjacency.get(src).push(dst);
+    });
+
+    // Tính tầng hiển thị (depth) từ trái sang phải theo hướng phụ thuộc
+    const depthMap = new Map();
+    const queue = referencedIds.filter((id) => (inDegree.get(id) ?? 0) === 0);
+    queue.forEach((id) => depthMap.set(id, 0));
+
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      const currDepth = depthMap.get(curr) ?? 0;
+      (adjacency.get(curr) || []).forEach((next) => {
+        if (!depthMap.has(next) || depthMap.get(next) < currDepth + 1) {
+          if (currDepth + 1 <= referencedIds.length) {
+            depthMap.set(next, currDepth + 1);
+            queue.push(next);
+          }
+        }
+      });
+    }
+
+    const layerRowCount = new Map();
+    const nodes = referencedIds.map((svcId) => {
+      const svc = svcById.get(svcId);
+      const col = depthMap.get(svcId) ?? 0;
+      const row = layerRowCount.get(col) ?? 0;
+      layerRowCount.set(col, row + 1);
+
+      const status = svc ? svc.status : 'unknown';
+      const isImpacted = status === 'outage' || status === 'degraded';
+      const metricsParts = [];
+      if (svc?.responseTime !== null && svc?.responseTime !== undefined) {
+        metricsParts.push(`${svc.responseTime} ms`);
+      }
+      if (svc?.region) {
+        metricsParts.push(svc.region);
+      }
+
+      return {
+        id: svcId,
+        type: 'dependencyNode',
+        position: { x: col * 340 + 50, y: row * 175 + 60 },
+        data: {
+          label: svc?.serviceName || `Service #${svcId}`,
+          category: svc?.endpointType || 'Cloud Service',
+          provider: svc?.providerName || 'Cloud / SaaS',
+          status,
+          incidentRelated: isImpacted,
+          incidentId: null,
+          metrics: metricsParts.join(' • ') || null,
+          notes: svc?.description || null,
+        },
+      };
+    });
+
+    const nodeStatusMap = new Map(nodes.map((n) => [n.id, n.data.status]));
+    const edges = flatLinks
+      .map((e, index) => {
+        const source = String(e.source ?? e.source_service_id ?? '');
+        const target = String(e.target ?? e.target_service_id ?? '');
+        if (!source || !target) return null;
+        const srcStatus = nodeStatusMap.get(source);
+        const dstStatus = nodeStatusMap.get(target);
+        const depType = e.label ?? e.relationship ?? e.dependency_type ?? '';
+        const weight =
+          e.impact_weight !== undefined && e.impact_weight !== null
+            ? ` (w=${e.impact_weight})`
+            : '';
+
+        return {
           id: String(e.id ?? `edge-${index}`),
-          source: String(e.source),
-          target: String(e.target),
-          label: e.label ?? e.relationship ?? '',
-          impacted: Boolean(e.impacted ?? e.incident_related ?? false),
-        }))
-      : [];
+          source,
+          target,
+          label: `${depType}${weight}`.trim(),
+          impacted:
+            Boolean(e.impacted ?? e.incident_related) ||
+            srcStatus === 'outage' ||
+            srcStatus === 'degraded' ||
+            dstStatus === 'outage',
+        };
+      })
+      .filter(Boolean);
 
     return {
-      updatedAt: raw.updatedAt ?? raw.updated_at ?? new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       nodes,
       edges,
     };
   },
 
   async getAlerts({ signal } = {}) {
-    const res = await apiClient.get(`${API_PATH_PREFIX}/alerts`, { signal });
-    return unwrapArray(res.data).map(normalizeAlert);
+    const [alertSettled, incSettled] = await Promise.allSettled([
+      apiClient.get(`${API_PATH_PREFIX}/alerts`, { signal }),
+      apiClient.get(`${API_PATH_PREFIX}/incidents`, { signal }),
+    ]);
+
+    if (alertSettled.status === 'rejected') {
+      throw alertSettled.reason;
+    }
+
+    const alerts = unwrapArray(alertSettled.value.data).map(normalizeAlert);
+    const incidents =
+      incSettled.status === 'fulfilled'
+        ? unwrapArray(incSettled.value.data).map(normalizeIncident)
+        : [];
+    const incById = new Map(incidents.map((inc) => [inc.id, inc]));
+
+    const KNOWN_PROVIDERS = ['AWS', 'Azure', 'Google Cloud', 'Cloudflare', 'GitHub', 'GitLab'];
+
+    return alerts.map((alert) => {
+      const linked = alert.incidentId ? incById.get(alert.incidentId) : null;
+      let inferredProvider = alert.providerName || linked?.providerName || null;
+      if (!inferredProvider && alert.message) {
+        const msgLower = alert.message.toLowerCase();
+        inferredProvider =
+          KNOWN_PROVIDERS.find((p) => msgLower.includes(p.toLowerCase())) || null;
+      }
+
+      const finalProviderName = inferredProvider || 'NOC Webhook';
+      const finalProviderId =
+        alert.providerId !== 'unknown'
+          ? alert.providerId
+          : linked?.providerId || toProviderSlug(finalProviderName) || 'unknown';
+
+      return {
+        ...alert,
+        title:
+          alert.title === 'System Alert' && linked?.title
+            ? linked.title
+            : alert.title,
+        providerId: finalProviderId,
+        providerName: finalProviderName,
+        severity: alert.severity || linked?.severity || 'low',
+        channel:
+          alert.recipient && !String(alert.channel).includes('•')
+            ? `${alert.channel} (${alert.recipient})`
+            : alert.channel,
+      };
+    });
   },
 
   async getResponseTimeMetrics({ signal, providerId } = {}) {
     const res = await apiClient.get(`${API_PATH_PREFIX}/metrics/response-time`, {
       signal,
+      timeout: Math.max(ENV_API_TIMEOUT, 25000),
       params: providerId ? { provider_id: providerId } : undefined,
     });
     return unwrapArray(res.data);

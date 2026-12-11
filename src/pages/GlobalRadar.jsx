@@ -6,7 +6,7 @@ import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { ProviderEmblem } from '../assets/providerIcons.jsx';
-import { monitoringApi } from '../services/api.js';
+import { matchesProviderIdentity, monitoringApi } from '../services/api.js';
 import { useMonitoringResource } from '../hooks/useMonitoring.js';
 import { STATUS_META } from '../utils/statusHelper.js';
 import { formatRelativeTime } from '../utils/formatDate.js';
@@ -40,18 +40,32 @@ export default function GlobalRadar() {
     const map = new Map();
     providers.forEach((p) => map.set(p.id, p.name));
     regions.forEach((r) => {
-      if (!map.has(r.providerId)) map.set(r.providerId, r.providerName);
+      if (
+        r.providerId &&
+        r.providerId !== 'multi-cloud' &&
+        r.providerId !== 'unknown' &&
+        !map.has(r.providerId)
+      ) {
+        map.set(r.providerId, r.providerName);
+      }
     });
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [providers, regions]);
 
   const filteredRegions = useMemo(() => {
+    const selectedProvObj = providers.find((p) => p.id === selectedProvider) || null;
     return regions.filter((r) => {
-      const matchProvider = selectedProvider === 'all' || r.providerId === selectedProvider;
+      const matchProvider =
+        selectedProvider === 'all' ||
+        r.providerId === selectedProvider ||
+        (Array.isArray(r.providerIds) && r.providerIds.includes(selectedProvider)) ||
+        (selectedProvObj &&
+          Array.isArray(r.providerIds) &&
+          r.providerIds.some((pid) => matchesProviderIdentity(selectedProvObj, pid, pid)));
       const matchStatus = selectedStatus === 'all' || r.status === selectedStatus;
       return matchProvider && matchStatus;
     });
-  }, [regions, selectedProvider, selectedStatus]);
+  }, [regions, providers, selectedProvider, selectedStatus]);
 
   const activeRegion = useMemo(
     () => filteredRegions.find((r) => r.id === activeRegionId) || filteredRegions[0] || null,

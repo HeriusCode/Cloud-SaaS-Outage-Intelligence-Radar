@@ -16,6 +16,7 @@ import {
 import { useMonitoring } from '../hooks/useMonitoring.js';
 import {
   API_PATH_PREFIX,
+  DISPLAY_API_URL,
   ENV_API_TIMEOUT,
   ENV_API_URL,
   monitoringApi,
@@ -47,7 +48,7 @@ export default function Settings() {
       const ms = await monitoringApi.pingBackend();
       setPingResult({
         ok: true,
-        message: `Kết nối thành công tới ${ENV_API_URL}${API_PATH_PREFIX}/dashboard/summary (${ms} ms).`,
+        message: `Kết nối thành công tới ${DISPLAY_API_URL}/dashboard/summary (${ms} ms).`,
       });
     } catch (err) {
       const parsed = parseApiError(err);
@@ -202,7 +203,7 @@ export default function Settings() {
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
               <span className="text-slate-500 dark:text-slate-400">VITE_API_BASE_URL:</span>
               <span className="text-sky-700 dark:text-cyan-300 font-semibold break-all">
-                {ENV_API_URL}
+                {DISPLAY_API_URL}
               </span>
             </div>
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">

@@ -12,7 +12,7 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
-import { monitoringApi } from '../services/api.js';
+import { monitoringApi, toProviderSlug } from '../services/api.js';
 import { useMonitoringResource } from '../hooks/useMonitoring.js';
 import { SEVERITY_META } from '../utils/statusHelper.js';
 import { formatDateTime, formatDuration } from '../utils/formatDate.js';
@@ -39,7 +39,10 @@ export default function IncidentHistory() {
   const providerOptions = useMemo(() => {
     const map = new Map();
     incidents.forEach((inc) => {
-      if (!map.has(inc.providerId)) map.set(inc.providerId, inc.providerName);
+      const key = toProviderSlug(inc.providerName) || inc.providerId;
+      if (key && key !== 'unknown' && !map.has(key)) {
+        map.set(key, inc.providerName);
+      }
     });
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [incidents]);
@@ -47,7 +50,11 @@ export default function IncidentHistory() {
   const filteredHistory = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return incidents.filter((inc) => {
-      const matchProvider = providerFilter === 'all' || inc.providerId === providerFilter;
+      const incKey = toProviderSlug(inc.providerName) || inc.providerId;
+      const matchProvider =
+        providerFilter === 'all' ||
+        incKey === providerFilter ||
+        inc.providerId === providerFilter;
       const matchSeverity = severityFilter === 'all' || inc.severity === severityFilter;
       const matchStatus =
         statusFilter === 'all' ||
@@ -151,6 +158,7 @@ export default function IncidentHistory() {
             className="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500 dark:focus:border-cyan-400"
           >
             <option value="all">Mọi Status</option>
+            <option value="open">Open</option>
             <option value="investigating">Investigating</option>
             <option value="identified">Identified</option>
             <option value="monitoring">Monitoring</option>

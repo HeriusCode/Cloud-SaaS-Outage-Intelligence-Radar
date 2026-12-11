@@ -442,7 +442,13 @@ export default function MonitoringMap({
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 flex items-center justify-between">
                     <span>{formatDateTime(point.lastChecked)}</span>
                     <Link
-                      to={`/providers/${encodeURIComponent(point.providerId)}`}
+                      to={
+                        point.providerId &&
+                        point.providerId !== 'multi-cloud' &&
+                        point.providerId !== 'unknown'
+                          ? `/providers/${encodeURIComponent(point.providerId)}`
+                          : '/services'
+                      }
                       className="text-sky-700 hover:text-sky-600 dark:text-cyan-400 dark:hover:text-cyan-300 font-semibold"
                     >
                       Inspect &rarr;

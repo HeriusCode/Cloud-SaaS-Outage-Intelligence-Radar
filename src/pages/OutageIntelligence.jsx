@@ -13,7 +13,7 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
-import { monitoringApi } from '../services/api.js';
+import { monitoringApi, toProviderSlug } from '../services/api.js';
 import { useMonitoringResource } from '../hooks/useMonitoring.js';
 import { SEVERITY_META } from '../utils/statusHelper.js';
 import { formatDateTime } from '../utils/formatDate.js';
@@ -26,6 +26,7 @@ export default function OutageIntelligence() {
   const [providerFilter, setProviderFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(selectedParam || null);
+  const [detailedIncidentMap, setDetailedIncidentMap] = useState({});
 
   const fetchIncidents = useCallback(async ({ signal }) => {
     return monitoringApi.getIncidents({ signal });
@@ -43,15 +44,22 @@ export default function OutageIntelligence() {
   const providerOptions = useMemo(() => {
     const map = new Map();
     incidents.forEach((inc) => {
-      if (!map.has(inc.providerId)) map.set(inc.providerId, inc.providerName);
+      const key = toProviderSlug(inc.providerName) || inc.providerId;
+      if (key && key !== 'unknown' && !map.has(key)) {
+        map.set(key, inc.providerName);
+      }
     });
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [incidents]);
 
   const filteredIncidents = useMemo(() => {
     return incidents.filter((inc) => {
+      const incKey = toProviderSlug(inc.providerName) || inc.providerId;
       const matchSeverity = severityFilter === 'all' || inc.severity === severityFilter;
-      const matchProvider = providerFilter === 'all' || inc.providerId === providerFilter;
+      const matchProvider =
+        providerFilter === 'all' ||
+        incKey === providerFilter ||
+        inc.providerId === providerFilter;
       const isResolved = String(inc.status).toLowerCase() === 'resolved';
       const matchStatus =
         statusFilter === 'all' ||
@@ -61,10 +69,33 @@ export default function OutageIntelligence() {
     });
   }, [incidents, severityFilter, providerFilter, statusFilter]);
 
-  const activeIncident = useMemo(() => {
+  const baseActiveIncident = useMemo(() => {
     if (!filteredIncidents.length) return null;
     return filteredIncidents.find((i) => i.id === selectedId) || filteredIncidents[0];
   }, [filteredIncidents, selectedId]);
+
+  useEffect(() => {
+    const targetId = baseActiveIncident?.id;
+    if (!targetId || detailedIncidentMap[targetId]) return undefined;
+
+    const controller = new AbortController();
+    monitoringApi
+      .getIncidentById(targetId, { signal: controller.signal })
+      .then((detail) => {
+        if (detail) {
+          setDetailedIncidentMap((prev) => ({ ...prev, [targetId]: detail }));
+        }
+      })
+      .catch(() => {
+        // Giữ dữ liệu từ danh sách nếu Backend không có hoặc chưa mở rộng endpoint chi tiết
+      });
+
+    return () => controller.abort();
+  }, [baseActiveIncident?.id, detailedIncidentMap]);
+
+  const activeIncident = baseActiveIncident
+    ? detailedIncidentMap[baseActiveIncident.id] || baseActiveIncident
+    : null;
 
   const handleSelectIncident = (inc) => {
     setSelectedId(inc.id);

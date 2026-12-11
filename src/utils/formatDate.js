@@ -18,7 +18,7 @@ export function formatDateTime(value) {
 }
 
 /**
- * Định dạng giờ ngắn gọn HH:mm:ss cho Header hoặc biểu đồ
+ * Định dạng giờ ngắn gọn HH:mm:ss cho Header
  */
 export function formatTimeShort(value) {
   if (!value) return '--:--:--';
@@ -29,6 +29,21 @@ export function formatTimeShort(value) {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+/**
+ * Định dạng giờ:phút HH:mm gọn cho trục X biểu đồ
+ */
+export function formatTimeAxis(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return new Intl.DateTimeFormat('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
     hour12: false,
   }).format(date);
 }
@@ -64,7 +79,13 @@ export function formatDuration(startedAt, resolvedAt, explicitDuration) {
     return 'Không xác định';
   }
 
-  const totalMinutes = Math.max(1, Math.floor((end.getTime() - start.getTime()) / 60000));
+  const diffMs = Math.max(0, end.getTime() - start.getTime());
+  const totalSeconds = Math.floor(diffMs / 1000);
+  if (totalSeconds < 60) {
+    return resolvedAt ? `${totalSeconds} giây` : `${totalSeconds} giây (đang diễn ra)`;
+  }
+
+  const totalMinutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 

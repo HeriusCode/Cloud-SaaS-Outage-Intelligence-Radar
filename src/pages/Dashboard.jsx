@@ -22,7 +22,7 @@ import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { BrandLogo } from '../assets/providerIcons.jsx';
-import { monitoringApi } from '../services/api.js';
+import { matchesProviderIdentity, monitoringApi } from '../services/api.js';
 import { useMonitoringResource } from '../hooks/useMonitoring.js';
 
 export default function Dashboard() {
@@ -33,6 +33,7 @@ export default function Dashboard() {
       monitoringApi.getMonitoringRegions({ signal }),
       monitoringApi.getIncidents({ signal }),
       monitoringApi.getResponseTimeMetrics({ signal }),
+      monitoringApi.getServices({ signal }),
     ]);
 
     const allRejected = settled.every((r) => r.status === 'rejected');
@@ -40,9 +41,42 @@ export default function Dashboard() {
       throw settled[0].reason;
     }
 
+    const rawProviders = settled[1].status === 'fulfilled' ? settled[1].value : [];
+    const services = settled[5].status === 'fulfilled' ? settled[5].value : [];
+
+    const enrichedProviders = services.length
+      ? rawProviders.map((prov) => {
+          const matched = services.filter((s) =>
+            matchesProviderIdentity(prov, s.providerId, s.providerName)
+          );
+          if (!matched.length) return prov;
+
+          const latencies = matched
+            .map((s) => s.responseTime)
+            .filter((v) => v !== null && v !== undefined);
+          const computedAvg = latencies.length
+            ? Math.round(latencies.reduce((sum, v) => sum + v, 0) / latencies.length)
+            : null;
+
+          return {
+            ...prov,
+            totalServices: prov.totalServices || matched.length,
+            operationalServices:
+              prov.totalServices > 0
+                ? prov.operationalServices
+                : matched.filter((s) => s.status === 'operational').length,
+            issueServices:
+              prov.totalServices > 0
+                ? prov.issueServices
+                : matched.filter((s) => s.status === 'degraded' || s.status === 'outage').length,
+            avgResponseTimeMs: prov.avgResponseTimeMs ?? computedAvg,
+          };
+        })
+      : rawProviders;
+
     return {
       summary: settled[0].status === 'fulfilled' ? settled[0].value : {},
-      providers: settled[1].status === 'fulfilled' ? settled[1].value : [],
+      providers: enrichedProviders,
       regions: settled[2].status === 'fulfilled' ? settled[2].value : [],
       incidents: settled[3].status === 'fulfilled' ? settled[3].value : [],
       metrics: settled[4].status === 'fulfilled' ? settled[4].value : [],

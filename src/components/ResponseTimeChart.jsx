@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import EmptyState from './EmptyState.jsx';
 import { useMonitoring } from '../hooks/useMonitoring.js';
+import { formatDateTime, formatTimeAxis } from '../utils/formatDate.js';
 
 const KNOWN_SERIES = {
   aws: { name: 'AWS', color: '#f59e0b' },
@@ -20,10 +21,25 @@ const KNOWN_SERIES = {
   github: { name: 'GitHub', color: '#8b5cf6' },
   gitlab: { name: 'GitLab', color: '#fb7185' },
   discord: { name: 'Discord', color: '#6366f1' },
+  avg_response_time_ms: { name: 'Avg Latency', color: '#06b6d4' },
+  min_response_time_ms: { name: 'Min Latency', color: '#10b981' },
+  max_response_time_ms: { name: 'Max Latency', color: '#f59e0b' },
 };
 
 const FALLBACK_COLORS = ['#06b6d4', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6'];
-const IGNORED_KEYS = new Set(['timestamp', 'timeLabel', 'time', 'date']);
+const IGNORED_KEYS = new Set([
+  'timestamp',
+  'timeLabel',
+  'time',
+  'date',
+  'sample_count',
+  'sampleCount',
+  'count',
+  'samples',
+  'id',
+  'provider_id',
+  'providerId',
+]);
 
 function CustomTelemetryTooltip({ active, payload, label }) {
   if (!active || !payload || !payload.length) return null;
@@ -31,22 +47,26 @@ function CustomTelemetryTooltip({ active, payload, label }) {
   return (
     <div className="rounded-xl bg-white/95 dark:bg-[#081225]/95 backdrop-blur-md border border-slate-200 dark:border-cyan-400/35 p-3 shadow-xl dark:shadow-2xl text-xs space-y-1.5 min-w-[170px]">
       <div className="font-mono font-bold text-sky-700 dark:text-cyan-300 border-b border-slate-200 dark:border-slate-800 pb-1">
-        Timeframe: {label}
+        Timeframe: {formatDateTime(label)}
       </div>
-      {payload.map((entry) => (
-        <div key={entry.dataKey} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium">
-            <span
-              className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: entry.color, boxShadow: `0 0 6px ${entry.color}` }}
-            />
-            {entry.name}
-          </span>
-          <span className="font-mono font-bold text-slate-900 dark:text-white">
-            {entry.value} ms
-          </span>
-        </div>
-      ))}
+      {payload.map((entry) => {
+        const numericVal = Number(entry.value);
+        const displayVal = Number.isFinite(numericVal) ? Math.round(numericVal) : entry.value;
+        return (
+          <div key={entry.dataKey} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium">
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: entry.color, boxShadow: `0 0 6px ${entry.color}` }}
+              />
+              {entry.name}
+            </span>
+            <span className="font-mono font-bold text-slate-900 dark:text-white">
+              {displayVal} ms
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -58,7 +78,7 @@ export default function ResponseTimeChart({
 }) {
   const { theme } = useMonitoring();
   const isLight = theme === 'light';
-  const [hiddenKeys, setHiddenKeys] = useState(() => new Set());
+  const [hiddenKeys, setHiddenKeys] = useState(() => new Set(['max_response_time_ms']));
 
   if (!Array.isArray(data) || data.length === 0) {
     return (
@@ -76,16 +96,26 @@ export default function ResponseTimeChart({
     Boolean(singleSeriesName) ||
     'responseTime' in sample ||
     'response_time' in sample ||
-    'latency' in sample;
+    'response_time_ms' in sample ||
+    'latency' in sample ||
+    ('avg_response_time_ms' in sample &&
+      !('min_response_time_ms' in sample) &&
+      !('max_response_time_ms' in sample));
 
   const singleKey =
-    'responseTime' in sample
+    'avg_response_time_ms' in sample
+      ? 'avg_response_time_ms'
+      : 'avgResponseTimeMs' in sample
+      ? 'avgResponseTimeMs'
+      : 'response_time_ms' in sample
+      ? 'response_time_ms'
+      : 'responseTime' in sample
       ? 'responseTime'
       : 'response_time' in sample
       ? 'response_time'
       : 'latency' in sample
       ? 'latency'
-      : 'responseTime';
+      : 'avg_response_time_ms';
 
   const detectedSeries = !isSingle
     ? Object.keys(sample)
@@ -97,11 +127,25 @@ export default function ResponseTimeChart({
         }))
     : [];
 
+  const effectiveHiddenKeys =
+    detectedSeries.length > 1 &&
+    detectedSeries.some((s) => !hiddenKeys.has(s.key))
+      ? hiddenKeys
+      : new Set();
+
   const toggleSeries = (key) => {
     setHiddenKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else if (next.size < detectedSeries.length - 1) next.add(key);
+      const base =
+        detectedSeries.length > 1 && detectedSeries.some((s) => !prev.has(s.key))
+          ? prev
+          : new Set();
+      const next = new Set(base);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        const visibleCount = detectedSeries.filter((s) => !next.has(s.key)).length;
+        if (visibleCount > 1) next.add(key);
+      }
       return next;
     });
   };
@@ -115,7 +159,7 @@ export default function ResponseTimeChart({
       {!isSingle && detectedSeries.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           {detectedSeries.map((s) => {
-            const hidden = hiddenKeys.has(s.key);
+            const hidden = effectiveHiddenKeys.has(s.key);
             return (
               <button
                 key={s.key}
@@ -164,6 +208,8 @@ export default function ResponseTimeChart({
             />
             <XAxis
               dataKey={xKey}
+              tickFormatter={formatTimeAxis}
+              minTickGap={24}
               stroke={isLight ? '#94a3b8' : '#475569'}
               tick={{ fill: isLight ? '#475569' : '#94a3b8', fontSize: 11 }}
               tickLine={false}
@@ -206,7 +252,7 @@ export default function ResponseTimeChart({
               />
             ) : (
               detectedSeries
-                .filter((s) => !hiddenKeys.has(s.key))
+                .filter((s) => !effectiveHiddenKeys.has(s.key))
                 .map((series) => (
                   <Area
                     key={series.key}
