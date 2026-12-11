@@ -42,6 +42,26 @@ export const apiClient = axios.create({
   },
 });
 
+apiClient.interceptors.response.use((response) => {
+  const contentType = String(response.headers?.['content-type'] || '').toLowerCase();
+  if (
+    contentType.includes('text/html') ||
+    (typeof response.data === 'string' && /^\s*<!doctype html|^\s*<html/i.test(response.data))
+  ) {
+    const err = new Error('Nginx trả về HTML thay vì JSON cho đường dẫn /api/*.');
+    err.response = {
+      status: 502,
+      statusText: 'Bad Gateway',
+      data: {
+        message:
+          'Đường dẫn /api/* đang trả về trang index.html thay vì JSON từ Backend (thiếu cấu hình proxy_pass tới Backend API trong Nginx).',
+      },
+    };
+    return Promise.reject(err);
+  }
+  return response;
+});
+
 export function parseApiError(error) {
   if (axios.isCancel(error) || error?.name === 'CanceledError') {
     return { cancelled: true, message: 'Yêu cầu đã được hủy.' };
