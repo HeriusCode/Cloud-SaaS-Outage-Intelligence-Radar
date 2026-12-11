@@ -18,14 +18,16 @@ import MonitoringMap from '../components/MonitoringMap.jsx';
 import ResponseTimeChart from '../components/ResponseTimeChart.jsx';
 import IncidentCard from '../components/IncidentCard.jsx';
 import ProviderCard from '../components/ProviderCard.jsx';
+import LiveProbeStream from '../components/LiveProbeStream.jsx';
 import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { BrandLogo } from '../assets/providerIcons.jsx';
 import { matchesProviderIdentity, monitoringApi } from '../services/api.js';
-import { useMonitoringResource } from '../hooks/useMonitoring.js';
+import { useMonitoring, useMonitoringResource } from '../hooks/useMonitoring.js';
 
 export default function Dashboard() {
+  const { totalSamples1h, sessionProbesCount } = useMonitoring();
   const fetchDashboardBundle = useCallback(async ({ signal }) => {
     const settled = await Promise.allSettled([
       monitoringApi.getDashboardSummary({ signal }),
@@ -126,6 +128,16 @@ export default function Dashboard() {
               <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                 • {regions.length} Global POPs Monitored
               </span>
+              {totalSamples1h !== null && (
+                <span className="text-xs font-mono font-semibold text-sky-700 dark:text-cyan-300">
+                  • {totalSamples1h.toLocaleString('vi-VN')} Probe Samples (1h)
+                </span>
+              )}
+              {sessionProbesCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                  +{sessionProbesCount} Live Checks
+                </span>
+              )}
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tracking-tight">
               Global Cloud &amp; SaaS Operations Center
@@ -274,6 +286,9 @@ export default function Dashboard() {
           </div>
         </section>
       </div>
+
+      {/* Row 2.5: Live Worker Probe Stream (Growing Real-Time Log & Pages) */}
+      <LiveProbeStream defaultPageSize={8} />
 
       {/* Row 3: Provider Status Matrix + Recent Incidents */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">

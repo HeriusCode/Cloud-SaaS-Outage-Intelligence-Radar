@@ -20,7 +20,7 @@ import { STATUS_META } from '../utils/statusHelper.js';
 import { formatDateTime, formatRelativeTime } from '../utils/formatDate.js';
 
 export default function Services() {
-  const { preferences } = useMonitoring();
+  const { preferences, recentlyUpdatedIds } = useMonitoring();
   const [searchQuery, setSearchQuery] = useState('');
   const [providerFilter, setProviderFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -217,11 +217,17 @@ export default function Services() {
                       ? 'bg-amber-500 dark:bg-amber-400'
                       : 'bg-emerald-500 dark:bg-emerald-400';
 
+                  const isFreshRow = recentlyUpdatedIds.has(svc.id);
+
                   return (
                     <tr
                       key={svc.id}
-                      className={`transition-colors hover:bg-sky-500/[0.06] dark:hover:bg-cyan-500/[0.04] ${
-                        highlight ? 'bg-rose-500/[0.05] dark:bg-rose-500/[0.035]' : ''
+                      className={`transition-all duration-500 hover:bg-sky-500/[0.06] dark:hover:bg-cyan-500/[0.04] ${
+                        isFreshRow
+                          ? 'bg-emerald-500/[0.11] dark:bg-cyan-500/[0.11]'
+                          : highlight
+                          ? 'bg-rose-500/[0.05] dark:bg-rose-500/[0.035]'
+                          : ''
                       }`}
                     >
                       <td className={`${cellPad} whitespace-nowrap`}>
@@ -272,7 +278,14 @@ export default function Services() {
                         )}
                       </td>
                       <td className={`${cellPad} text-xs text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap`}>
-                        {formatRelativeTime(svc.lastChecked)}
+                        <div className="inline-flex items-center gap-1.5">
+                          <span>{formatRelativeTime(svc.lastChecked)}</span>
+                          {isFreshRow && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white dark:bg-cyan-400 dark:text-slate-950 text-[9px] font-extrabold uppercase animate-pulse">
+                              LIVE
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className={`${cellPad} text-right whitespace-nowrap`}>
                         <button

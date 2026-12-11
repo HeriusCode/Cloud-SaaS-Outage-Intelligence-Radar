@@ -5,6 +5,8 @@ import { formatTimeShort } from '../utils/formatDate.js';
 import { BrandLogo } from '../assets/providerIcons.jsx';
 
 const REFRESH_OPTIONS = [
+  { value: 5, label: '5s' },
+  { value: 10, label: '10s' },
   { value: 15, label: '15s' },
   { value: 30, label: '30s' },
   { value: 60, label: '60s' },
@@ -20,6 +22,8 @@ export default function Header({ onOpenMobileSidebar }) {
     isRefreshing,
     lastUpdated,
     connectionStatus,
+    sessionProbesCount,
+    lastBatchCount,
   } = useMonitoring();
 
   const renderConnectionBadge = () => {
@@ -100,6 +104,14 @@ export default function Header({ onOpenMobileSidebar }) {
           <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#0c172c] border border-slate-200 dark:border-slate-700/70 text-xs text-slate-700 dark:text-slate-300 font-mono">
             <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
             <span>Sync: {formatTimeShort(lastUpdated)}</span>
+            {sessionProbesCount > 0 && (
+              <span
+                className="ml-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold"
+                title="Số lượt đo Worker thu thập trong phiên theo dõi hiện tại"
+              >
+                {sessionProbesCount} checks{lastBatchCount > 0 ? ` (+${lastBatchCount})` : ''}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

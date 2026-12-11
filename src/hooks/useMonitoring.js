@@ -13,13 +13,33 @@ import {
   parseApiError,
 } from '../services/api.js';
 
-const STORAGE_REFRESH_KEY = 'cloud_radar_refresh_seconds';
+const STORAGE_REFRESH_KEY = 'cloud_radar_refresh_v2_seconds';
 const STORAGE_THEME_KEY = 'cloud_radar_theme';
 const STORAGE_PREFS_KEY = 'cloud_radar_preferences';
+const SESSION_STREAM_KEY = 'cloud_radar_live_probe_stream_v1';
 
-const DEFAULT_REFRESH = Number(import.meta.env.VITE_DEFAULT_REFRESH_SECONDS) || 30;
+const MAX_STREAM_EVENTS = 400;
+const DEFAULT_REFRESH = Number(import.meta.env.VITE_DEFAULT_REFRESH_SECONDS) || 10;
 
 const MonitoringContext = createContext(null);
+
+function loadInitialSessionStream() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STREAM_KEY);
+    if (!raw) return { events: [], sessionCaptured: 0, nextSeq: 1 };
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.events)) {
+      return {
+        events: parsed.events.slice(0, MAX_STREAM_EVENTS).map((e) => ({ ...e, isFresh: false })),
+        sessionCaptured: Number(parsed.sessionCaptured || 0),
+        nextSeq: Number(parsed.nextSeq || parsed.events.length + 1),
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { events: [], sessionCaptured: 0, nextSeq: 1 };
+}
 
 export function MonitoringProvider({ children }) {
   const [refreshInterval, setRefreshIntervalState] = useState(() => {
@@ -29,7 +49,7 @@ export function MonitoringProvider({ children }) {
     } catch {
       // ignore
     }
-    return DEFAULT_REFRESH;
+    return Math.min(DEFAULT_REFRESH, 10);
   });
 
   const [theme, setThemeState] = useState(() => {
@@ -54,6 +74,8 @@ export function MonitoringProvider({ children }) {
     };
   });
 
+  const initialStream = useMemo(() => loadInitialSessionStream(), []);
+
   const [refreshTick, setRefreshTick] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -61,7 +83,19 @@ export function MonitoringProvider({ children }) {
   const [connectionError, setConnectionError] = useState(null);
   const [summary, setSummary] = useState(null);
 
+  // Live Worker Probe Stream & Telemetry Counters
+  const [probeStream, setProbeStream] = useState(initialStream.events);
+  const [sessionProbesCount, setSessionProbesCount] = useState(initialStream.sessionCaptured);
+  const [lastBatchCount, setLastBatchCount] = useState(0);
+  const [totalSamples1h, setTotalSamples1h] = useState(null);
+  const [activeProbedTargetsCount, setActiveProbedTargetsCount] = useState(0);
+  const [recentlyUpdatedIds, setRecentlyUpdatedIds] = useState(() => new Set());
+
   const inFlightRef = useRef(false);
+  const lastSeenMapRef = useRef(null);
+  const seqRef = useRef(initialStream.nextSeq);
+  const lastMetricsFetchMsRef = useRef(0);
+  const clearFreshTimerRef = useRef(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -78,6 +112,14 @@ export function MonitoringProvider({ children }) {
       // ignore
     }
   }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (clearFreshTimerRef.current) {
+        window.clearTimeout(clearFreshTimerRef.current);
+      }
+    };
+  }, []);
 
   const setRefreshInterval = useCallback((seconds) => {
     const parsed = Number(seconds);
@@ -101,9 +143,212 @@ export function MonitoringProvider({ children }) {
     });
   }, []);
 
+  const clearProbeStream = useCallback(() => {
+    setProbeStream([]);
+    setSessionProbesCount(0);
+    setLastBatchCount(0);
+    seqRef.current = 1;
+    try {
+      sessionStorage.removeItem(SESSION_STREAM_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const refreshNow = useCallback(() => {
     if (inFlightRef.current) return;
     setRefreshTick((t) => t + 1);
+  }, []);
+
+  const ingestLiveServicesSnapshot = useCallback((servicesList = []) => {
+    if (!Array.isArray(servicesList) || servicesList.length === 0) return;
+
+    const nowMs = Date.now();
+    const recentWindowMs = 15 * 60 * 1000; // 15 phút gần nhất để xác định target đang được quét sống
+
+    const activeCount = servicesList.filter((svc) => {
+      if (!svc.lastChecked) return false;
+      const ms = new Date(svc.lastChecked).getTime();
+      return Number.isFinite(ms) && nowMs - ms <= recentWindowMs;
+    }).length;
+    setActiveProbedTargetsCount(activeCount);
+
+    // Khởi tạo map đối chiếu ở lần tải đầu tiên
+    if (lastSeenMapRef.current === null) {
+      const initMap = new Map();
+      servicesList.forEach((svc) => {
+        if (svc.id && svc.lastChecked) {
+          initMap.set(svc.id, {
+            checkedAt: svc.lastChecked,
+            checkedMs: new Date(svc.lastChecked).getTime(),
+            responseTime: svc.responseTime,
+          });
+        }
+      });
+      lastSeenMapRef.current = initMap;
+
+      // Nếu chưa có sẵn dữ liệu trong sessionStorage thì nạp các mẫu đo thực tế mới nhất của Worker
+      setProbeStream((prev) => {
+        if (prev.length > 0) return prev;
+
+        const recentChecked = servicesList
+          .filter((svc) => {
+            if (!svc.lastChecked) return false;
+            const ms = new Date(svc.lastChecked).getTime();
+            return Number.isFinite(ms) && nowMs - ms <= recentWindowMs;
+          })
+          .sort((a, b) => new Date(a.lastChecked).getTime() - new Date(b.lastChecked).getTime());
+
+        const seeded = recentChecked.map((svc) => {
+          const seq = seqRef.current;
+          seqRef.current += 1;
+          return {
+            eventKey: `${svc.id}-${svc.lastChecked}`,
+            seq,
+            serviceId: svc.id,
+            serviceName: svc.serviceName,
+            providerId: svc.providerId,
+            providerName: svc.providerName,
+            region: svc.region,
+            status: svc.status,
+            responseTime: svc.responseTime,
+            deltaMs: null,
+            checkedAt: svc.lastChecked,
+            endpointType: svc.endpointType,
+            workerId: svc.workerId,
+            isFresh: false,
+          };
+        });
+
+        const reversed = seeded.reverse();
+        try {
+          sessionStorage.setItem(
+            SESSION_STREAM_KEY,
+            JSON.stringify({
+              events: reversed,
+              sessionCaptured: reversed.length,
+              nextSeq: seqRef.current,
+            })
+          );
+        } catch {
+          // ignore
+        }
+        setSessionProbesCount(reversed.length);
+        return reversed;
+      });
+      return;
+    }
+
+    // Các chu kỳ Poll tiếp theo: phát hiện mọi bản ghi vừa có last_checked_at mới từ Worker
+    const seenMap = lastSeenMapRef.current;
+    const newlyDetected = [];
+    const freshServiceIds = new Set();
+
+    servicesList.forEach((svc) => {
+      if (!svc.id || !svc.lastChecked) return;
+      const currentMs = new Date(svc.lastChecked).getTime();
+      if (!Number.isFinite(currentMs)) return;
+
+      const prevEntry = seenMap.get(svc.id);
+      const isNewCheck =
+        !prevEntry ||
+        (Number.isFinite(prevEntry.checkedMs)
+          ? currentMs > prevEntry.checkedMs
+          : svc.lastChecked !== prevEntry.checkedAt);
+
+      if (isNewCheck) {
+        const deltaMs =
+          prevEntry &&
+          prevEntry.responseTime !== null &&
+          prevEntry.responseTime !== undefined &&
+          svc.responseTime !== null &&
+          svc.responseTime !== undefined
+            ? svc.responseTime - prevEntry.responseTime
+            : null;
+
+        seenMap.set(svc.id, {
+          checkedAt: svc.lastChecked,
+          checkedMs: currentMs,
+          responseTime: svc.responseTime,
+        });
+
+        freshServiceIds.add(svc.id);
+        newlyDetected.push({ svc, currentMs, deltaMs });
+      }
+    });
+
+    if (newlyDetected.length === 0) return;
+
+    newlyDetected.sort((a, b) => a.currentMs - b.currentMs);
+
+    const newEvents = newlyDetected.map(({ svc, deltaMs }) => {
+      const seq = seqRef.current;
+      seqRef.current += 1;
+      return {
+        eventKey: `${svc.id}-${svc.lastChecked}-${seq}`,
+        seq,
+        serviceId: svc.id,
+        serviceName: svc.serviceName,
+        providerId: svc.providerId,
+        providerName: svc.providerName,
+        region: svc.region,
+        status: svc.status,
+        responseTime: svc.responseTime,
+        deltaMs,
+        checkedAt: svc.lastChecked,
+        endpointType: svc.endpointType,
+        workerId: svc.workerId,
+        isFresh: true,
+      };
+    });
+
+    const prependedDesc = [...newEvents].reverse();
+
+    setLastBatchCount(prependedDesc.length);
+    setRecentlyUpdatedIds(freshServiceIds);
+
+    if (clearFreshTimerRef.current) {
+      window.clearTimeout(clearFreshTimerRef.current);
+    }
+    clearFreshTimerRef.current = window.setTimeout(() => {
+      setRecentlyUpdatedIds(new Set());
+      setProbeStream((curr) =>
+        curr.some((item) => item.isFresh)
+          ? curr.map((item) => (item.isFresh ? { ...item, isFresh: false } : item))
+          : curr
+      );
+    }, 4500);
+
+    setSessionProbesCount((prevCount) => {
+      const updatedCount = prevCount + prependedDesc.length;
+      setProbeStream((prevEvents) => {
+        const existingKeys = new Set(prevEvents.map((e) => `${e.serviceId}-${e.checkedAt}`));
+        const dedupedNew = prependedDesc.filter(
+          (e) => !existingKeys.has(`${e.serviceId}-${e.checkedAt}`)
+        );
+        if (dedupedNew.length === 0) return prevEvents;
+
+        const merged = [
+          ...dedupedNew,
+          ...prevEvents.map((e) => (e.isFresh ? { ...e, isFresh: false } : e)),
+        ].slice(0, MAX_STREAM_EVENTS);
+
+        try {
+          sessionStorage.setItem(
+            SESSION_STREAM_KEY,
+            JSON.stringify({
+              events: merged,
+              sessionCaptured: updatedCount,
+              nextSeq: seqRef.current,
+            })
+          );
+        } catch {
+          // ignore
+        }
+        return merged;
+      });
+      return updatedCount;
+    });
   }, []);
 
   useEffect(() => {
@@ -115,9 +360,43 @@ export function MonitoringProvider({ children }) {
       setIsRefreshing(true);
 
       try {
-        const data = await monitoringApi.getDashboardSummary({ signal: controller.signal });
-        setSummary(data);
-        setLastUpdated(data?.updatedAt || new Date().toISOString());
+        const shouldFetchMetrics = Date.now() - lastMetricsFetchMsRef.current >= 25000;
+        const tasks = [
+          monitoringApi.getDashboardSummary({ signal: controller.signal }),
+          monitoringApi.getServices({ signal: controller.signal }),
+          shouldFetchMetrics
+            ? monitoringApi.getResponseTimeMetrics({ signal: controller.signal })
+            : Promise.resolve(null),
+        ];
+
+        const [sumRes, svcRes, metRes] = await Promise.allSettled(tasks);
+
+        if (sumRes.status === 'rejected' && svcRes.status === 'rejected') {
+          throw sumRes.reason;
+        }
+
+        if (sumRes.status === 'fulfilled') {
+          setSummary(sumRes.value);
+          setLastUpdated(new Date().toISOString());
+        } else {
+          setLastUpdated(new Date().toISOString());
+        }
+
+        if (svcRes.status === 'fulfilled') {
+          ingestLiveServicesSnapshot(svcRes.value);
+        }
+
+        if (shouldFetchMetrics && metRes.status === 'fulfilled' && Array.isArray(metRes.value)) {
+          lastMetricsFetchMsRef.current = Date.now();
+          const sumSamples = metRes.value.reduce(
+            (acc, pt) => acc + (Number(pt?.sample_count ?? pt?.sampleCount ?? 0) || 0),
+            0
+          );
+          if (sumSamples > 0) {
+            setTotalSamples1h(sumSamples);
+          }
+        }
+
         setConnectionStatus('connected');
         setConnectionError(null);
       } catch (err) {
@@ -138,7 +417,7 @@ export function MonitoringProvider({ children }) {
       controller.abort();
       inFlightRef.current = false;
     };
-  }, [refreshTick]);
+  }, [refreshTick, ingestLiveServicesSnapshot]);
 
   useEffect(() => {
     if (!refreshInterval || refreshInterval <= 0) return undefined;
@@ -171,6 +450,13 @@ export function MonitoringProvider({ children }) {
       setTheme: setThemeState,
       preferences,
       updatePreferences,
+      probeStream,
+      sessionProbesCount,
+      lastBatchCount,
+      totalSamples1h,
+      activeProbedTargetsCount,
+      recentlyUpdatedIds,
+      clearProbeStream,
     }),
     [
       refreshInterval,
@@ -185,6 +471,13 @@ export function MonitoringProvider({ children }) {
       theme,
       preferences,
       updatePreferences,
+      probeStream,
+      sessionProbesCount,
+      lastBatchCount,
+      totalSamples1h,
+      activeProbedTargetsCount,
+      recentlyUpdatedIds,
+      clearProbeStream,
     ]
   );
 

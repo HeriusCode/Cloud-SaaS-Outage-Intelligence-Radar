@@ -128,8 +128,10 @@ export default function Settings() {
               onChange={(e) => setRefreshInterval(Number(e.target.value))}
               className="w-full bg-slate-50 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-200 font-mono focus:outline-none focus:border-sky-500 dark:focus:border-cyan-400"
             >
-              <option value={15}>15 giây (Realtime NOC)</option>
-              <option value={30}>30 giây (Mặc định khuyến nghị)</option>
+              <option value={5}>5 giây (Ultra-Fast Live Stream)</option>
+              <option value={10}>10 giây (Mặc định Realtime NOC)</option>
+              <option value={15}>15 giây (Tiêu chuẩn NOC)</option>
+              <option value={30}>30 giây (Cân bằng tải)</option>
               <option value={60}>60 giây (Tiết kiệm băng thông)</option>
               <option value={120}>120 giây (2 phút)</option>
               <option value={0}>Chỉ cập nhật thủ công (Manual)</option>

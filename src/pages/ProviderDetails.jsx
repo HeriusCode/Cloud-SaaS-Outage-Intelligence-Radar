@@ -17,12 +17,13 @@ import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { ProviderEmblem } from '../assets/providerIcons.jsx';
 import { matchesProviderIdentity, monitoringApi } from '../services/api.js';
-import { useMonitoringResource } from '../hooks/useMonitoring.js';
+import { useMonitoring, useMonitoringResource } from '../hooks/useMonitoring.js';
 import { formatRelativeTime } from '../utils/formatDate.js';
 
 export default function ProviderDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { recentlyUpdatedIds } = useMonitoring();
 
   const fetchProviderBundle = useCallback(
     async ({ signal }) => {
@@ -294,25 +295,39 @@ export default function ProviderDetails() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
-                  {providerServices.map((svc) => (
-                    <tr
-                      key={svc.id}
-                      className="hover:bg-sky-500/[0.05] dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
-                        {svc.serviceName}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-xs text-slate-600 dark:text-slate-400">
-                        {svc.region}
-                      </td>
-                      <td className="py-3 px-3">
-                        <StatusBadge status={svc.status} size="xs" />
-                      </td>
-                      <td className="py-3 pl-3 text-right font-mono font-semibold text-sky-700 dark:text-cyan-300">
-                        {svc.responseTime !== null ? `${svc.responseTime} ms` : 'N/A'}
-                      </td>
-                    </tr>
-                  ))}
+                  {providerServices.map((svc) => {
+                    const isFreshRow = recentlyUpdatedIds.has(svc.id);
+                    return (
+                      <tr
+                        key={svc.id}
+                        className={`transition-all duration-500 ${
+                          isFreshRow
+                            ? 'bg-emerald-500/[0.11] dark:bg-cyan-500/[0.11]'
+                            : 'hover:bg-sky-500/[0.05] dark:hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <td className="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{svc.serviceName}</span>
+                            {isFreshRow && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white dark:bg-cyan-400 dark:text-slate-950 text-[9px] font-extrabold uppercase animate-pulse">
+                                LIVE
+                              </span>
+                            )}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs text-slate-600 dark:text-slate-400">
+                          {svc.region}
+                        </td>
+                        <td className="py-3 px-3">
+                          <StatusBadge status={svc.status} size="xs" />
+                        </td>
+                        <td className="py-3 pl-3 text-right font-mono font-semibold text-sky-700 dark:text-cyan-300">
+                          {svc.responseTime !== null ? `${svc.responseTime} ms` : 'N/A'}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import StatusCard from '../components/StatusCard.jsx';
+import LiveProbeStream from '../components/LiveProbeStream.jsx';
 import Loading from '../components/Loading.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -108,7 +109,13 @@ function formatThroughput(kbps) {
 }
 
 export default function Workers() {
-  const { theme } = useMonitoring();
+  const {
+    theme,
+    probeStream,
+    totalSamples1h,
+    sessionProbesCount,
+    activeProbedTargetsCount,
+  } = useMonitoring();
   const isLight = theme === 'light';
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -298,14 +305,29 @@ export default function Workers() {
           icon={AlertTriangle}
           tone={fleetStats.attention > 0 ? 'outage' : 'operational'}
         />
-        <StatusCard
-          title="Avg Hardware Load"
-          value={fleetStats.avgCpu !== null ? `${fleetStats.avgCpu}%` : '--'}
-          badge={fleetStats.avgRam !== null ? `RAM ${fleetStats.avgRam}%` : 'Host'}
-          subtitle="Tải CPU & RAM trung bình toàn cụm"
-          icon={Cpu}
-          tone={fleetStats.avgCpu !== null && fleetStats.avgCpu >= 80 ? 'degraded' : 'blue'}
-        />
+        {fleetStats.avgCpu !== null ? (
+          <StatusCard
+            title="Avg Hardware Load"
+            value={`${fleetStats.avgCpu}%`}
+            badge={fleetStats.avgRam !== null ? `RAM ${fleetStats.avgRam}%` : 'Host'}
+            subtitle="Tải CPU & RAM trung bình toàn cụm"
+            icon={Cpu}
+            tone={fleetStats.avgCpu >= 80 ? 'degraded' : 'blue'}
+          />
+        ) : (
+          <StatusCard
+            title="Probe Samples (1h)"
+            value={
+              totalSamples1h !== null
+                ? totalSamples1h.toLocaleString('vi-VN')
+                : `${sessionProbesCount}`
+            }
+            badge={`+${sessionProbesCount} Live`}
+            subtitle="Tổng lượt đo cụm Worker đã thu thập"
+            icon={Activity}
+            tone="blue"
+          />
+        )}
       </div>
 
       {/* Action Feedback Banner */}
@@ -450,10 +472,13 @@ export default function Workers() {
                   </div>
                   <div>
                     <span className="text-[10px] uppercase text-slate-400 dark:text-slate-500 block">
-                      Last Heartbeat
+                      {worker.lastHeartbeat ? 'Last Heartbeat' : 'Latest Probe Sync'}
                     </span>
                     <span className="font-mono font-semibold text-sky-700 dark:text-cyan-300 truncate block">
-                      {formatRelativeTime(worker.lastHeartbeat)}
+                      {formatRelativeTime(
+                        worker.lastHeartbeat ||
+                          (worker.status === 'online' ? probeStream[0]?.checkedAt : null)
+                      )}
                     </span>
                   </div>
                   <div>
@@ -578,22 +603,52 @@ export default function Workers() {
                       </span>
                     </div>
                     <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      Jobs: <strong className="text-slate-800 dark:text-slate-200">{worker.jobsCompleted}</strong> OK •{' '}
-                      <span className={worker.jobsFailed > 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : ''}>
-                        {worker.jobsFailed} Err
-                      </span>
+                      {worker.jobsCompleted > 0 || worker.jobsFailed > 0 ? (
+                        <>
+                          Jobs:{' '}
+                          <strong className="text-slate-800 dark:text-slate-200">
+                            {worker.jobsCompleted}
+                          </strong>{' '}
+                          OK •{' '}
+                          <span
+                            className={
+                              worker.jobsFailed > 0
+                                ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                : ''
+                            }
+                          >
+                            {worker.jobsFailed} Err
+                          </span>
+                        </>
+                      ) : totalSamples1h !== null && worker.status === 'online' ? (
+                        <>
+                          Samples (1h):{' '}
+                          <strong className="text-emerald-600 dark:text-emerald-400">
+                            ~{Math.round(totalSamples1h / Math.max(1, fleetStats.active)).toLocaleString('vi-VN')}
+                          </strong>{' '}
+                          checks
+                        </>
+                      ) : (
+                        <>
+                          Jobs: <strong className="text-slate-800 dark:text-slate-200">0</strong> OK • 0 Err
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 {/* Current Task & Management Actions */}
                 <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-[240px]">
+                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
                     {worker.currentTask
                       ? `Task: ${worker.currentTask}`
-                      : `Targets: ${worker.assignedServicesCount} services${
+                      : worker.assignedServicesCount > 0
+                      ? `Targets: ${worker.assignedServicesCount} services${
                           worker.scanIntervalSec ? ` • Every ${worker.scanIntervalSec}s` : ''
-                        }`}
+                        }`
+                      : worker.status === 'online' && activeProbedTargetsCount > 0
+                      ? `Active Pool: ${activeProbedTargetsCount} endpoints đang quét`
+                      : `Targets: ${worker.assignedServicesCount} services`}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -642,6 +697,9 @@ export default function Workers() {
           })}
         </div>
       )}
+
+      {/* Live Probe Telemetry Stream from Active Workers */}
+      <LiveProbeStream defaultPageSize={8} />
 
       {/* Detailed Hardware & Telemetry Modal */}
       {selectedWorker && (
