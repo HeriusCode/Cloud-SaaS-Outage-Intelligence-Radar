@@ -26,13 +26,21 @@ export default function ProviderDetails() {
 
   const fetchProviderBundle = useCallback(
     async ({ signal }) => {
-      const [providers, services, incidents, metrics] = await Promise.all([
+      const settled = await Promise.allSettled([
         monitoringApi.getProviders({ signal }),
         monitoringApi.getServices({ signal }),
         monitoringApi.getIncidents({ signal }),
         monitoringApi.getResponseTimeMetrics({ signal, providerId: id }),
       ]);
-      return { providers, services, incidents, metrics };
+      if (settled.every((r) => r.status === 'rejected')) {
+        throw settled[0].reason;
+      }
+      return {
+        providers: settled[0].status === 'fulfilled' ? settled[0].value : [],
+        services: settled[1].status === 'fulfilled' ? settled[1].value : [],
+        incidents: settled[2].status === 'fulfilled' ? settled[2].value : [],
+        metrics: settled[3].status === 'fulfilled' ? settled[3].value : [],
+      };
     },
     [id]
   );

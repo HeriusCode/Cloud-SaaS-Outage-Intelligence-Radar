@@ -15,9 +15,9 @@ import {
 } from 'lucide-react';
 import { useMonitoring } from '../hooks/useMonitoring.js';
 import {
+  API_PATH_PREFIX,
   ENV_API_TIMEOUT,
   ENV_API_URL,
-  ENV_STRICT_DEFAULT,
   monitoringApi,
   parseApiError,
 } from '../services/api.js';
@@ -26,8 +26,6 @@ import { BrandLogo } from '../assets/providerIcons.jsx';
 
 export default function Settings() {
   const {
-    strictBackend,
-    setStrictBackend,
     refreshInterval,
     setRefreshInterval,
     theme,
@@ -49,7 +47,7 @@ export default function Settings() {
       const ms = await monitoringApi.pingBackend();
       setPingResult({
         ok: true,
-        message: `Kết nối thành công tới ${ENV_API_URL}/api/dashboard/summary (${ms} ms).`,
+        message: `Kết nối thành công tới ${ENV_API_URL}${API_PATH_PREFIX}/dashboard/summary (${ms} ms).`,
       });
     } catch (err) {
       const parsed = parseApiError(err);
@@ -70,7 +68,7 @@ export default function Settings() {
           System Settings &amp; Configuration
         </h2>
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-          Thiết lập giao diện NOC, chu kỳ đồng bộ dữ liệu và kiểm tra trạng thái kết nối Backend API.
+          Thiết lập giao diện NOC, chu kỳ đồng bộ dữ liệu và kiểm tra trạng thái kết nối trực tiếp tới Backend &amp; Worker API.
         </p>
       </div>
 
@@ -146,36 +144,22 @@ export default function Settings() {
           <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center gap-2">
             <Network className="w-4 h-4 text-sky-600 dark:text-cyan-400" />
             <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              Dashboard &amp; API Preferences
+              Dashboard &amp; Telemetry Mode
             </h3>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-1.5">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                  Chế độ bắt buộc Backend API (Strict API Mode)
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Mặc định (
-                  <code className="font-mono text-sky-700 dark:text-cyan-300">
-                    VITE_STRICT_BACKEND={String(ENV_STRICT_DEFAULT)}
-                  </code>
-                  ): tự động dự phòng luồng dữ liệu cơ sở nếu Backend chưa khởi chạy.
-                </div>
+              <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                Nguồn dữ liệu trực tiếp (100% Live Backend &amp; Workers)
               </div>
-              <button
-                type="button"
-                onClick={() => setStrictBackend(!strictBackend)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all shrink-0 cursor-pointer ${
-                  strictBackend
-                    ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-700 dark:bg-emerald-500/20 dark:border-emerald-400/45 dark:text-emerald-300'
-                    : 'bg-sky-500/15 border-sky-500/45 text-sky-800 dark:bg-cyan-500/20 dark:border-cyan-400/45 dark:text-cyan-200'
-                }`}
-              >
-                {strictBackend ? 'Strict Backend' : 'Auto-Resilient'}
-              </button>
+              <span className="px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 shrink-0">
+                Live API Only
+              </span>
             </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Đã loại bỏ toàn bộ dữ liệu cứng phía Frontend. Mọi chỉ số, bản đồ và thông số phần cứng Worker đều được đồng bộ trực tiếp từ Backend REST API.
+            </p>
           </div>
 
           <div className="space-y-3 text-xs sm:text-sm">
@@ -229,7 +213,15 @@ export default function Settings() {
             </div>
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
               <span className="text-slate-500 dark:text-slate-400">Connection State:</span>
-              <span className="text-sky-700 dark:text-cyan-300 uppercase font-bold">
+              <span
+                className={`uppercase font-bold ${
+                  connectionStatus === 'connected'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : connectionStatus === 'error'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-sky-700 dark:text-cyan-300'
+                }`}
+              >
                 {connectionStatus}
               </span>
             </div>
@@ -312,7 +304,7 @@ export default function Settings() {
             <div className="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800/80">
               <span className="text-slate-500 dark:text-slate-400">Phân hệ:</span>
               <span className="text-sky-700 dark:text-cyan-300 font-semibold">
-                Frontend NOC Command Center &amp; Docker UI
+                Frontend NOC Command Center &amp; Worker Fleet UI
               </span>
             </div>
             <div className="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800/80">

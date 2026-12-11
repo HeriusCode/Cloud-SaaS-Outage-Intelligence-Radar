@@ -285,5 +285,9 @@ Frontend đã chuẩn hóa tầng nhận dữ liệu tại `src/services/api.js`
 | 6 | `GET /api/incidents` | Dashboard, Outage Intelligence, Incident History, Provider Details | Danh sách sự cố: `[{ id, title, providerId, providerName, affectedServices, severity, status, startedAt, updatedAt, resolvedAt, duration, description, impactAnalysis, intelligenceSources: { publicStatus, activeProbe, dependencyAnalysis } }]` |
 | 7 | `GET /api/incidents/{id}` | Outage Intelligence | Chi tiết phân tích một sự cố theo `id` |
 | 8 | `GET /api/dependencies` | Dependency Map | Đồ thị phụ thuộc React Flow: `{ updatedAt, nodes: [{ id, position, data: { label, category, provider, status, incidentRelated, incidentId, metrics, notes } }], edges: [{ id, source, target, label, impacted }] }` |
-| 9 | `GET /api/alerts` | Alert Management | Lịch sử cảnh báo: `[{ id, title, providerId, providerName, severity, message, channel, createdAt, deliveryStatus, acknowledgementStatus }]` |
-| 10 | `GET /api/metrics/response-time` | Dashboard, Provider Details (`?provider_id=...`) | Chuỗi thời gian độ trễ: `[{ timestamp, timeLabel, aws, azure, gcp, cloudflare, github }]` hoặc `[{ timestamp, timeLabel, responseTime }]` |
+| 9 | `GET /alerts` | Alert Management | Lịch sử cảnh báo: `[{ id, title, providerId, providerName, severity, message, channel, createdAt, deliveryStatus, acknowledgementStatus }]` |
+| 10 | `GET /metrics/response-time` | Dashboard, Provider Details (`?provider_id=...`) | Chuỗi thời gian độ trễ: `[{ timestamp, timeLabel, aws, azure, gcp, cloudflare, github }]` hoặc `[{ timestamp, timeLabel, responseTime }]` |
+| 11 | `GET /workers` | Worker & Probe Nodes (`/workers`) | Danh sách Worker & thông số phần cứng Linux: `[{ id, name, role, status, location, ip, lastHeartbeat, uptime, jobsCompleted, jobsFailed, hardware: { hostname, os, kernel, arch, cpuModel, cpuCores, cpuPercent, loadAvg, ramUsedGb, ramTotalGb, ramPercent, diskUsedGb, diskTotalGb, diskPercent, netRxKbps, netTxKbps } }]` |
+| 12 | `GET /workers/{id}` | Worker & Probe Nodes (Modal phần cứng) | Chi tiết một Worker kèm `metricsHistory`, `assignedServices`, `recentLogs` |
+| 13 | `POST /workers/{id}/trigger` | Worker & Probe Nodes | Yêu cầu Worker thực hiện quét tức thời |
+| 14 | `POST /workers/{id}/pause` & `resume` | Worker & Probe Nodes | Tạm dừng hoặc tiếp tục chu kỳ quét của Worker |

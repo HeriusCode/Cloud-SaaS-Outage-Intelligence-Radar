@@ -9,12 +9,8 @@ import React, {
 } from 'react';
 import {
   ENV_API_URL,
-  isBackendCurrentlyOnline,
-  isStrictBackendEnabled,
   monitoringApi,
   parseApiError,
-  resetBackendProbeCache,
-  setStrictBackendOverride,
 } from '../services/api.js';
 
 const STORAGE_REFRESH_KEY = 'cloud_radar_refresh_seconds';
@@ -26,7 +22,6 @@ const DEFAULT_REFRESH = Number(import.meta.env.VITE_DEFAULT_REFRESH_SECONDS) || 
 const MonitoringContext = createContext(null);
 
 export function MonitoringProvider({ children }) {
-  const [strictBackend, setStrictBackendState] = useState(() => isStrictBackendEnabled());
   const [refreshInterval, setRefreshIntervalState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_REFRESH_KEY);
@@ -94,16 +89,6 @@ export function MonitoringProvider({ children }) {
     }
   }, []);
 
-  const setStrictBackend = useCallback((enabled) => {
-    const next = Boolean(enabled);
-    setStrictBackendOverride(next);
-    resetBackendProbeCache();
-    setStrictBackendState(next);
-    setConnectionStatus('connecting');
-    setConnectionError(null);
-    setRefreshTick((t) => t + 1);
-  }, []);
-
   const updatePreferences = useCallback((patch) => {
     setPreferencesState((prev) => {
       const next = { ...prev, ...patch };
@@ -118,7 +103,6 @@ export function MonitoringProvider({ children }) {
 
   const refreshNow = useCallback(() => {
     if (inFlightRef.current) return;
-    resetBackendProbeCache();
     setRefreshTick((t) => t + 1);
   }, []);
 
@@ -134,7 +118,7 @@ export function MonitoringProvider({ children }) {
         const data = await monitoringApi.getDashboardSummary({ signal: controller.signal });
         setSummary(data);
         setLastUpdated(data?.updatedAt || new Date().toISOString());
-        setConnectionStatus(isBackendCurrentlyOnline() ? 'connected' : 'standby');
+        setConnectionStatus('connected');
         setConnectionError(null);
       } catch (err) {
         const parsed = parseApiError(err);
@@ -154,7 +138,7 @@ export function MonitoringProvider({ children }) {
       controller.abort();
       inFlightRef.current = false;
     };
-  }, [refreshTick, strictBackend]);
+  }, [refreshTick]);
 
   useEffect(() => {
     if (!refreshInterval || refreshInterval <= 0) return undefined;
@@ -173,8 +157,6 @@ export function MonitoringProvider({ children }) {
   const value = useMemo(
     () => ({
       apiUrl: ENV_API_URL,
-      strictBackend,
-      setStrictBackend,
       refreshInterval,
       setRefreshInterval,
       refreshTick,
@@ -191,8 +173,6 @@ export function MonitoringProvider({ children }) {
       updatePreferences,
     }),
     [
-      strictBackend,
-      setStrictBackend,
       refreshInterval,
       setRefreshInterval,
       refreshTick,
@@ -220,7 +200,7 @@ export function useMonitoring() {
 }
 
 export function useMonitoringResource(fetcher, deps = []) {
-  const { refreshTick, strictBackend, setLastUpdated } = useMonitoring();
+  const { refreshTick, setLastUpdated } = useMonitoring();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -257,7 +237,7 @@ export function useMonitoringResource(fetcher, deps = []) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [strictBackend, ...deps]
+    [...deps]
   );
 
   useEffect(() => {

@@ -10,6 +10,7 @@ import {
   Globe,
   Network,
   Server,
+  ServerCog,
   ShieldAlert,
 } from 'lucide-react';
 import StatusCard from '../components/StatusCard.jsx';
@@ -26,14 +27,26 @@ import { useMonitoringResource } from '../hooks/useMonitoring.js';
 
 export default function Dashboard() {
   const fetchDashboardBundle = useCallback(async ({ signal }) => {
-    const [summary, providers, regions, incidents, metrics] = await Promise.all([
+    const settled = await Promise.allSettled([
       monitoringApi.getDashboardSummary({ signal }),
       monitoringApi.getProviders({ signal }),
       monitoringApi.getMonitoringRegions({ signal }),
       monitoringApi.getIncidents({ signal }),
       monitoringApi.getResponseTimeMetrics({ signal }),
     ]);
-    return { summary, providers, regions, incidents, metrics };
+
+    const allRejected = settled.every((r) => r.status === 'rejected');
+    if (allRejected) {
+      throw settled[0].reason;
+    }
+
+    return {
+      summary: settled[0].status === 'fulfilled' ? settled[0].value : {},
+      providers: settled[1].status === 'fulfilled' ? settled[1].value : [],
+      regions: settled[2].status === 'fulfilled' ? settled[2].value : [],
+      incidents: settled[3].status === 'fulfilled' ? settled[3].value : [],
+      metrics: settled[4].status === 'fulfilled' ? settled[4].value : [],
+    };
   }, []);
 
   const { data, loading, error, retry } = useMonitoringResource(fetchDashboardBundle, []);
@@ -102,7 +115,14 @@ export default function Dashboard() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-900/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-all"
           >
             <Network className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            Service Dependency Graph
+            Dependency Graph
+          </Link>
+          <Link
+            to="/workers"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-900/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-all"
+          >
+            <ServerCog className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            Worker Fleet
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>

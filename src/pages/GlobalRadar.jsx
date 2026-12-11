@@ -18,11 +18,17 @@ export default function GlobalRadar() {
   const [focusTarget, setFocusTarget] = useState(null);
 
   const fetchRadarData = useCallback(async ({ signal }) => {
-    const [regions, providers] = await Promise.all([
+    const settled = await Promise.allSettled([
       monitoringApi.getMonitoringRegions({ signal }),
       monitoringApi.getProviders({ signal }),
     ]);
-    return { regions, providers };
+    if (settled[0].status === 'rejected' && settled[1].status === 'rejected') {
+      throw settled[0].reason;
+    }
+    return {
+      regions: settled[0].status === 'fulfilled' ? settled[0].value : [],
+      providers: settled[1].status === 'fulfilled' ? settled[1].value : [],
+    };
   }, []);
 
   const { data, loading, error, retry } = useMonitoringResource(fetchRadarData, []);

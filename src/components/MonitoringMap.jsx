@@ -146,6 +146,36 @@ export default function MonitoringMap({
         });
       }
     });
+
+    // Tự động nối tuyến cáp trục theo kinh độ cho mọi tọa độ động từ Worker nếu regionCode khác danh sách mặc định
+    if (arcs.length === 0 && regions.length >= 2) {
+      const uniqueHubs = [];
+      const seenCoords = new Set();
+      [...regions]
+        .sort((a, b) => a.lng - b.lng)
+        .forEach((r) => {
+          const coordKey = `${r.lat.toFixed(1)},${r.lng.toFixed(1)}`;
+          if (!seenCoords.has(coordKey)) {
+            seenCoords.add(coordKey);
+            uniqueHubs.push(r);
+          }
+        });
+
+      for (let i = 0; i < uniqueHubs.length - 1; i += 1) {
+        const src = uniqueHubs[i];
+        const dst = uniqueHubs[i + 1];
+        const hasOutage = src.status === 'outage' || dst.status === 'outage';
+        const hasDegraded = src.status === 'degraded' || dst.status === 'degraded';
+        const color = hasOutage ? outageColor : hasDegraded ? degradedColor : healthyColor;
+        arcs.push({
+          id: `auto-${src.id}-${dst.id}`,
+          positions: computeCurvedArc([src.lat, src.lng], [dst.lat, dst.lng], 0.18, 26),
+          color,
+          alerting: hasOutage || hasDegraded,
+        });
+      }
+    }
+
     return arcs;
   }, [regions, showBackbone, isLight]);
 

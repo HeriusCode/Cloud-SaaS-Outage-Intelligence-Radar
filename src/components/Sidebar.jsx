@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Network,
   Server,
+  ServerCog,
   Settings,
   ShieldAlert,
   X,
@@ -36,8 +37,11 @@ const NAV_GROUPS = [
     ],
   },
   {
-    groupLabel: 'SYSTEM',
-    items: [{ to: '/settings', label: 'Settings', icon: Settings }],
+    groupLabel: 'FLEET & SYSTEM',
+    items: [
+      { to: '/workers', label: 'Worker & Probe Nodes', icon: ServerCog },
+      { to: '/settings', label: 'Settings', icon: Settings },
+    ],
   },
 ];
 
@@ -45,11 +49,13 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
   const location = useLocation();
   const { summary } = useMonitoring();
 
-  const total = Math.max(1, Number(summary?.totalServices || 20));
+  const rawTotal = Number(summary?.totalServices || 0);
+  const hasData = Boolean(summary) && rawTotal > 0;
+  const total = Math.max(1, rawTotal);
   const okCount = Number(summary?.operationalServices ?? 0);
   const degCount = Number(summary?.degradedServices ?? 0);
   const outCount = Number(summary?.outageServices ?? 0);
-  const healthPct = summary ? Math.round((okCount / total) * 100) : 100;
+  const healthPct = hasData ? `${Math.round((okCount / total) * 100)}%` : '--%';
 
   return (
     <>
@@ -144,23 +150,27 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
                 Fleet Availability
               </span>
               <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs">
-                {healthPct}%
+                {healthPct}
               </span>
             </div>
 
             <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-900 overflow-hidden flex gap-0.5">
-              <div
-                className="bg-emerald-500 dark:bg-emerald-400 h-full transition-all duration-500"
-                style={{ width: `${(okCount / total) * 100}%` }}
-              />
-              <div
-                className="bg-amber-500 dark:bg-amber-400 h-full transition-all duration-500"
-                style={{ width: `${(degCount / total) * 100}%` }}
-              />
-              <div
-                className="bg-rose-500 h-full transition-all duration-500"
-                style={{ width: `${(outCount / total) * 100}%` }}
-              />
+              {hasData && (
+                <>
+                  <div
+                    className="bg-emerald-500 dark:bg-emerald-400 h-full transition-all duration-500"
+                    style={{ width: `${(okCount / total) * 100}%` }}
+                  />
+                  <div
+                    className="bg-amber-500 dark:bg-amber-400 h-full transition-all duration-500"
+                    style={{ width: `${(degCount / total) * 100}%` }}
+                  />
+                  <div
+                    className="bg-rose-500 h-full transition-all duration-500"
+                    style={{ width: `${(outCount / total) * 100}%` }}
+                  />
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-1.5 pt-0.5 text-[11px] font-mono text-center">
