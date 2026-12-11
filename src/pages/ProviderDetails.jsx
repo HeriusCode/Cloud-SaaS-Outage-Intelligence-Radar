@@ -323,7 +323,15 @@ export default function ProviderDetails() {
                           <StatusBadge status={svc.status} size="xs" />
                         </td>
                         <td className="py-3 pl-3 text-right font-mono font-semibold text-sky-700 dark:text-cyan-300">
-                          {svc.responseTime !== null ? `${svc.responseTime} ms` : 'N/A'}
+                          {svc.responseTime !== null ? (
+                            `${svc.responseTime} ms`
+                          ) : svc.lastChecked ? (
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                              Status Feed
+                            </span>
+                          ) : (
+                            'N/A'
+                          )}
                         </td>
                       </tr>
                     );

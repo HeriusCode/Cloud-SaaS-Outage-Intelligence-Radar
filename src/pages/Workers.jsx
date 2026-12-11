@@ -15,6 +15,7 @@ import {
   ArrowUpFromLine,
   CheckCircle2,
   Cpu,
+  Database,
   Eye,
   HardDrive,
   MemoryStick,
@@ -113,6 +114,8 @@ export default function Workers() {
     theme,
     probeStream,
     totalSamples1h,
+    dbTotalChecks,
+    dbWorkerStats,
     sessionProbesCount,
     activeProbedTargetsCount,
   } = useMonitoring();
@@ -141,9 +144,53 @@ export default function Workers() {
     return Array.from(set);
   }, [workers]);
 
+  const enrichedWorkers = useMemo(() => {
+    const statMap = new Map();
+    (dbWorkerStats || []).forEach((st) => {
+      const keyById = st.id ?? st.node_id ?? st.worker_id;
+      const keyByName = (st.node_name ?? st.name ?? '').toLowerCase();
+      if (keyById !== undefined && keyById !== null) statMap.set(`id:${keyById}`, st);
+      if (keyByName) statMap.set(`name:${keyByName}`, st);
+    });
+
+    return workers.map((w) => {
+      const matchedStat =
+        statMap.get(`id:${w.id}`) || statMap.get(`name:${String(w.name).toLowerCase()}`);
+      const statChecks = matchedStat
+        ? Number(
+            matchedStat.total_checks ??
+              matchedStat.so_ban_ghi ??
+              matchedStat.checks_count ??
+              0
+          )
+        : null;
+      const statLatest =
+        matchedStat?.last_checked_at ??
+        matchedStat?.ban_ghi_moi_nhat ??
+        matchedStat?.last_heartbeat ??
+        null;
+
+      const resolvedTotalChecks =
+        w.totalChecks !== null && w.totalChecks !== undefined ? w.totalChecks : statChecks;
+
+      const sessionNodeCount = probeStream.filter(
+        (ev) =>
+          (ev.workerId && String(ev.workerId) === String(w.id)) ||
+          (ev.workerName && String(ev.workerName).toLowerCase() === String(w.name).toLowerCase())
+      ).length;
+
+      return {
+        ...w,
+        resolvedTotalChecks,
+        sessionNodeCount,
+        lastHeartbeat: w.lastHeartbeat || statLatest,
+      };
+    });
+  }, [workers, dbWorkerStats, probeStream]);
+
   const filteredWorkers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return workers.filter((w) => {
+    return enrichedWorkers.filter((w) => {
       const matchStatus = statusFilter === 'all' || w.status === statusFilter;
       const matchRole = roleFilter === 'all' || w.role === roleFilter;
       const matchQuery =
@@ -156,14 +203,20 @@ export default function Workers() {
         String(w.hardware?.os || '').toLowerCase().includes(q);
       return matchStatus && matchRole && matchQuery;
     });
-  }, [workers, searchQuery, statusFilter, roleFilter]);
+  }, [enrichedWorkers, searchQuery, statusFilter, roleFilter]);
 
   const fleetStats = useMemo(() => {
-    const total = workers.length;
-    const active = workers.filter((w) => w.status === 'online' || w.status === 'busy').length;
-    const attention = workers.filter(
+    const total = enrichedWorkers.length;
+    const active = enrichedWorkers.filter(
+      (w) => w.status === 'online' || w.status === 'busy'
+    ).length;
+    const attention = enrichedWorkers.filter(
       (w) => w.status === 'offline' || w.status === 'degraded' || w.status === 'paused'
     ).length;
+    const sumWorkerChecks = enrichedWorkers.reduce(
+      (acc, w) => acc + (Number(w.resolvedTotalChecks) || 0),
+      0
+    );
 
     const cpuList = workers
       .map((w) => w.hardware?.cpuPercent)
@@ -179,8 +232,8 @@ export default function Workers() {
       ? Math.round(ramList.reduce((a, b) => a + b, 0) / ramList.length)
       : null;
 
-    return { total, active, attention, avgCpu, avgRam };
-  }, [workers]);
+    return { total, active, attention, avgCpu, avgRam, sumWorkerChecks };
+  }, [enrichedWorkers]);
 
   const handleOpenDetail = async (worker) => {
     setSelectedWorker(worker);
@@ -316,15 +369,23 @@ export default function Workers() {
           />
         ) : (
           <StatusCard
-            title="Probe Samples (1h)"
+            title={
+              dbTotalChecks || fleetStats.sumWorkerChecks > 0
+                ? 'Total DB Checks'
+                : 'Probe Samples (1h)'
+            }
             value={
-              totalSamples1h !== null
+              dbTotalChecks
+                ? dbTotalChecks.toLocaleString('vi-VN')
+                : fleetStats.sumWorkerChecks > 0
+                ? fleetStats.sumWorkerChecks.toLocaleString('vi-VN')
+                : totalSamples1h !== null
                 ? totalSamples1h.toLocaleString('vi-VN')
                 : `${sessionProbesCount}`
             }
             badge={`+${sessionProbesCount} Live`}
-            subtitle="Tổng lượt đo cụm Worker đã thu thập"
-            icon={Activity}
+            subtitle="Tổng bản ghi đo kiểm cụm Worker thu thập"
+            icon={Database}
             tone="blue"
           />
         )}
@@ -451,6 +512,75 @@ export default function Workers() {
                   </div>
                   <WorkerStatusBadge status={worker.status} />
                 </div>
+
+                {/* Highlighted Collected Data Counter Box per Worker */}
+                {(() => {
+                  const hasDbCount =
+                    worker.resolvedTotalChecks !== null &&
+                    worker.resolvedTotalChecks !== undefined;
+                  const est1hPerWorker =
+                    !hasDbCount && totalSamples1h !== null && worker.status === 'online'
+                      ? Math.round(totalSamples1h / Math.max(1, fleetStats.active))
+                      : null;
+                  const sharePct =
+                    hasDbCount && fleetStats.sumWorkerChecks > 0
+                      ? Math.round((worker.resolvedTotalChecks / fleetStats.sumWorkerChecks) * 100)
+                      : null;
+
+                  return (
+                    <div className="p-3.5 rounded-xl bg-gradient-to-r from-sky-500/[0.08] via-cyan-500/[0.05] to-emerald-500/[0.05] dark:from-cyan-500/[0.12] dark:via-sky-500/[0.06] dark:to-emerald-500/[0.06] border border-sky-400/40 dark:border-cyan-400/30 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                          <Database className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
+                          {hasDbCount
+                            ? 'Tổng bản ghi đã thu thập (PostgreSQL)'
+                            : 'Sản lượng mẫu đo thu thập (1h gần nhất)'}
+                        </span>
+
+                        <div className="flex items-center gap-2 font-mono">
+                          <span className="text-base sm:text-lg font-extrabold text-sky-700 dark:text-cyan-300">
+                            {hasDbCount
+                              ? `${worker.resolvedTotalChecks.toLocaleString('vi-VN')} bản ghi`
+                              : est1hPerWorker !== null
+                              ? `~${est1hPerWorker.toLocaleString('vi-VN')} mẫu`
+                              : `${worker.sessionNodeCount || sessionProbesCount} mẫu`}
+                          </span>
+                          {sharePct !== null && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                              {sharePct}% tổng cụm
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {sharePct !== null && (
+                        <div className="w-full h-1.5 rounded-full bg-slate-200/90 dark:bg-slate-900 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500 dark:from-cyan-400 dark:to-emerald-400 transition-all duration-500"
+                            style={{ width: `${Math.max(6, sharePct)}%` }}
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+                        <span>
+                          Bản ghi mới nhất:{' '}
+                          <strong className="text-slate-800 dark:text-slate-200">
+                            {formatDateTime(
+                              worker.lastHeartbeat ||
+                                (worker.status === 'online' ? probeStream[0]?.checkedAt : null)
+                            )}
+                          </strong>
+                        </span>
+                        {worker.sessionNodeCount > 0 && (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                            +{worker.sessionNodeCount} mới trong phiên
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Linux OS / Hostname / Heartbeat Meta Strip */}
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">

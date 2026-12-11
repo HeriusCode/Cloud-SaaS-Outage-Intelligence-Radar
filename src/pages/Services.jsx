@@ -273,6 +273,10 @@ export default function Services() {
                               />
                             </div>
                           </div>
+                        ) : svc.lastChecked ? (
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
+                            Status Feed
+                          </span>
                         ) : (
                           <span className="text-slate-400 dark:text-slate-500">N/A</span>
                         )}

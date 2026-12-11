@@ -16,29 +16,40 @@ import {
 const STORAGE_REFRESH_KEY = 'cloud_radar_refresh_v2_seconds';
 const STORAGE_THEME_KEY = 'cloud_radar_theme';
 const STORAGE_PREFS_KEY = 'cloud_radar_preferences';
-const SESSION_STREAM_KEY = 'cloud_radar_live_probe_stream_v1';
+const PERSISTENT_STREAM_KEY = 'cloud_radar_persistent_probe_stream_v2';
 
-const MAX_STREAM_EVENTS = 400;
+const MAX_STREAM_EVENTS = 600;
 const DEFAULT_REFRESH = Number(import.meta.env.VITE_DEFAULT_REFRESH_SECONDS) || 10;
 
 const MonitoringContext = createContext(null);
 
-function loadInitialSessionStream() {
+function loadPersistentStream() {
   try {
-    const raw = sessionStorage.getItem(SESSION_STREAM_KEY);
-    if (!raw) return { events: [], sessionCaptured: 0, nextSeq: 1 };
+    const raw = localStorage.getItem(PERSISTENT_STREAM_KEY);
+    if (!raw) return { events: [], sessionCaptured: 0, nextSeq: 1, seenById: null };
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed?.events)) {
       return {
         events: parsed.events.slice(0, MAX_STREAM_EVENTS).map((e) => ({ ...e, isFresh: false })),
-        sessionCaptured: Number(parsed.sessionCaptured || 0),
+        sessionCaptured: Number(parsed.sessionCaptured || parsed.events.length || 0),
         nextSeq: Number(parsed.nextSeq || parsed.events.length + 1),
+        seenById:
+          parsed.seenById && typeof parsed.seenById === 'object' ? parsed.seenById : null,
       };
     }
   } catch {
     // ignore storage errors
   }
-  return { events: [], sessionCaptured: 0, nextSeq: 1 };
+  return { events: [], sessionCaptured: 0, nextSeq: 1, seenById: null };
+}
+
+function serializeSeenMap(map) {
+  if (!map) return {};
+  const obj = {};
+  map.forEach((val, key) => {
+    obj[key] = val;
+  });
+  return obj;
 }
 
 export function MonitoringProvider({ children }) {
@@ -74,7 +85,7 @@ export function MonitoringProvider({ children }) {
     };
   });
 
-  const initialStream = useMemo(() => loadInitialSessionStream(), []);
+  const initialStream = useMemo(() => loadPersistentStream(), []);
 
   const [refreshTick, setRefreshTick] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -83,18 +94,32 @@ export function MonitoringProvider({ children }) {
   const [connectionError, setConnectionError] = useState(null);
   const [summary, setSummary] = useState(null);
 
-  // Live Worker Probe Stream & Telemetry Counters
+  // Persistent + Database-backed Live Worker Probe Stream
   const [probeStream, setProbeStream] = useState(initialStream.events);
   const [sessionProbesCount, setSessionProbesCount] = useState(initialStream.sessionCaptured);
   const [lastBatchCount, setLastBatchCount] = useState(0);
   const [totalSamples1h, setTotalSamples1h] = useState(null);
+  const [dbChecksSupported, setDbChecksSupported] = useState(false);
+  const [dbTotalChecks, setDbTotalChecks] = useState(null);
+  const [dbWorkerStats, setDbWorkerStats] = useState([]);
   const [activeProbedTargetsCount, setActiveProbedTargetsCount] = useState(0);
   const [recentlyUpdatedIds, setRecentlyUpdatedIds] = useState(() => new Set());
 
   const inFlightRef = useRef(false);
-  const lastSeenMapRef = useRef(null);
+  const lastSeenMapRef = useRef(() => {
+    if (!initialStream.seenById) return null;
+    const m = new Map();
+    Object.entries(initialStream.seenById).forEach(([k, v]) => m.set(k, v));
+    return m;
+  });
+  if (typeof lastSeenMapRef.current === 'function') {
+    lastSeenMapRef.current = lastSeenMapRef.current();
+  }
+
   const seqRef = useRef(initialStream.nextSeq);
   const lastMetricsFetchMsRef = useRef(0);
+  const checksProbeStatusRef = useRef('unknown'); // 'unknown' | 'supported' | 'unsupported'
+  const lastChecksProbeAttemptMsRef = useRef(0);
   const clearFreshTimerRef = useRef(null);
 
   useEffect(() => {
@@ -112,6 +137,38 @@ export function MonitoringProvider({ children }) {
       // ignore
     }
   }, [theme]);
+
+  // Đồng bộ thời gian thực giữa nhiều Tab trình duyệt mở cùng lúc
+  useEffect(() => {
+    const handleStorageSync = (e) => {
+      if (e.key === STORAGE_REFRESH_KEY && e.newValue !== null) {
+        setRefreshIntervalState(Number(e.newValue));
+      }
+      if (e.key === PERSISTENT_STREAM_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed?.events)) {
+            setProbeStream(parsed.events.slice(0, MAX_STREAM_EVENTS));
+            setSessionProbesCount(Number(parsed.sessionCaptured || parsed.events.length));
+            seqRef.current = Math.max(
+              seqRef.current,
+              Number(parsed.nextSeq || parsed.events.length + 1)
+            );
+            if (parsed.seenById && typeof parsed.seenById === 'object') {
+              const m = new Map();
+              Object.entries(parsed.seenById).forEach(([k, v]) => m.set(k, v));
+              lastSeenMapRef.current = m;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -149,7 +206,7 @@ export function MonitoringProvider({ children }) {
     setLastBatchCount(0);
     seqRef.current = 1;
     try {
-      sessionStorage.removeItem(SESSION_STREAM_KEY);
+      localStorage.removeItem(PERSISTENT_STREAM_KEY);
     } catch {
       // ignore
     }
@@ -164,7 +221,7 @@ export function MonitoringProvider({ children }) {
     if (!Array.isArray(servicesList) || servicesList.length === 0) return;
 
     const nowMs = Date.now();
-    const recentWindowMs = 15 * 60 * 1000; // 15 phút gần nhất để xác định target đang được quét sống
+    const recentWindowMs = 15 * 60 * 1000;
 
     const activeCount = servicesList.filter((svc) => {
       if (!svc.lastChecked) return false;
@@ -173,7 +230,7 @@ export function MonitoringProvider({ children }) {
     }).length;
     setActiveProbedTargetsCount(activeCount);
 
-    // Khởi tạo map đối chiếu ở lần tải đầu tiên
+    // Khởi tạo lần đầu tiên khi trình duyệt chưa từng lưu localStorage
     if (lastSeenMapRef.current === null) {
       const initMap = new Map();
       servicesList.forEach((svc) => {
@@ -187,7 +244,6 @@ export function MonitoringProvider({ children }) {
       });
       lastSeenMapRef.current = initMap;
 
-      // Nếu chưa có sẵn dữ liệu trong sessionStorage thì nạp các mẫu đo thực tế mới nhất của Worker
       setProbeStream((prev) => {
         if (prev.length > 0) return prev;
 
@@ -216,18 +272,20 @@ export function MonitoringProvider({ children }) {
             checkedAt: svc.lastChecked,
             endpointType: svc.endpointType,
             workerId: svc.workerId,
+            workerName: svc.workerName || null,
             isFresh: false,
           };
         });
 
         const reversed = seeded.reverse();
         try {
-          sessionStorage.setItem(
-            SESSION_STREAM_KEY,
+          localStorage.setItem(
+            PERSISTENT_STREAM_KEY,
             JSON.stringify({
               events: reversed,
               sessionCaptured: reversed.length,
               nextSeq: seqRef.current,
+              seenById: serializeSeenMap(initMap),
             })
           );
         } catch {
@@ -239,7 +297,7 @@ export function MonitoringProvider({ children }) {
       return;
     }
 
-    // Các chu kỳ Poll tiếp theo: phát hiện mọi bản ghi vừa có last_checked_at mới từ Worker
+    // Khi mở lại trình duyệt hoặc sang chu kỳ Poll mới: chồng tiếp mọi mẫu mới lên danh sách đã lưu
     const seenMap = lastSeenMapRef.current;
     const newlyDetected = [];
     const freshServiceIds = new Set();
@@ -298,6 +356,7 @@ export function MonitoringProvider({ children }) {
         checkedAt: svc.lastChecked,
         endpointType: svc.endpointType,
         workerId: svc.workerId,
+        workerName: svc.workerName || null,
         isFresh: true,
       };
     });
@@ -319,35 +378,37 @@ export function MonitoringProvider({ children }) {
       );
     }, 4500);
 
-    setSessionProbesCount((prevCount) => {
-      const updatedCount = prevCount + prependedDesc.length;
-      setProbeStream((prevEvents) => {
-        const existingKeys = new Set(prevEvents.map((e) => `${e.serviceId}-${e.checkedAt}`));
-        const dedupedNew = prependedDesc.filter(
-          (e) => !existingKeys.has(`${e.serviceId}-${e.checkedAt}`)
-        );
-        if (dedupedNew.length === 0) return prevEvents;
+    setProbeStream((prevEvents) => {
+      const existingKeys = new Set(prevEvents.map((e) => `${e.serviceId}-${e.checkedAt}`));
+      const dedupedNew = prependedDesc.filter(
+        (e) => !existingKeys.has(`${e.serviceId}-${e.checkedAt}`)
+      );
+      if (dedupedNew.length === 0) return prevEvents;
 
-        const merged = [
-          ...dedupedNew,
-          ...prevEvents.map((e) => (e.isFresh ? { ...e, isFresh: false } : e)),
-        ].slice(0, MAX_STREAM_EVENTS);
+      const merged = [
+        ...dedupedNew,
+        ...prevEvents.map((e) => (e.isFresh ? { ...e, isFresh: false } : e)),
+      ].slice(0, MAX_STREAM_EVENTS);
 
+      setSessionProbesCount((prevCount) => {
+        const nextTotal = Math.max(prevCount + dedupedNew.length, merged.length);
         try {
-          sessionStorage.setItem(
-            SESSION_STREAM_KEY,
+          localStorage.setItem(
+            PERSISTENT_STREAM_KEY,
             JSON.stringify({
               events: merged,
-              sessionCaptured: updatedCount,
+              sessionCaptured: nextTotal,
               nextSeq: seqRef.current,
+              seenById: serializeSeenMap(seenMap),
             })
           );
         } catch {
           // ignore
         }
-        return merged;
+        return nextTotal;
       });
-      return updatedCount;
+
+      return merged;
     });
   }, []);
 
@@ -360,16 +421,31 @@ export function MonitoringProvider({ children }) {
       setIsRefreshing(true);
 
       try {
-        const shouldFetchMetrics = Date.now() - lastMetricsFetchMsRef.current >= 25000;
-        const tasks = [
+        const now = Date.now();
+        const shouldFetchMetrics = now - lastMetricsFetchMsRef.current >= 25000;
+        const shouldProbeDbChecks =
+          checksProbeStatusRef.current === 'supported' ||
+          checksProbeStatusRef.current === 'unknown' ||
+          now - lastChecksProbeAttemptMsRef.current >= 60000;
+
+        if (shouldProbeDbChecks) {
+          lastChecksProbeAttemptMsRef.current = now;
+        }
+
+        const [sumRes, svcRes, metRes, chkRes] = await Promise.allSettled([
           monitoringApi.getDashboardSummary({ signal: controller.signal }),
           monitoringApi.getServices({ signal: controller.signal }),
           shouldFetchMetrics
             ? monitoringApi.getResponseTimeMetrics({ signal: controller.signal })
             : Promise.resolve(null),
-        ];
-
-        const [sumRes, svcRes, metRes] = await Promise.allSettled(tasks);
+          shouldProbeDbChecks
+            ? monitoringApi.getServiceChecks({
+                page: 1,
+                pageSize: 8,
+                signal: controller.signal,
+              })
+            : Promise.resolve(null),
+        ]);
 
         if (sumRes.status === 'rejected' && svcRes.status === 'rejected') {
           throw sumRes.reason;
@@ -377,10 +453,11 @@ export function MonitoringProvider({ children }) {
 
         if (sumRes.status === 'fulfilled') {
           setSummary(sumRes.value);
-          setLastUpdated(new Date().toISOString());
-        } else {
-          setLastUpdated(new Date().toISOString());
+          if (sumRes.value?.totalChecks !== null && sumRes.value?.totalChecks !== undefined) {
+            setDbTotalChecks(sumRes.value.totalChecks);
+          }
         }
+        setLastUpdated(new Date().toISOString());
 
         if (svcRes.status === 'fulfilled') {
           ingestLiveServicesSnapshot(svcRes.value);
@@ -394,6 +471,21 @@ export function MonitoringProvider({ children }) {
           );
           if (sumSamples > 0) {
             setTotalSamples1h(sumSamples);
+          }
+        }
+
+        if (shouldProbeDbChecks && chkRes.status === 'fulfilled' && chkRes.value) {
+          if (chkRes.value.supported) {
+            checksProbeStatusRef.current = 'supported';
+            setDbChecksSupported(true);
+            if (chkRes.value.total !== null) {
+              setDbTotalChecks(chkRes.value.total);
+            }
+            if (chkRes.value.workerStats?.length) {
+              setDbWorkerStats(chkRes.value.workerStats);
+            }
+          } else {
+            checksProbeStatusRef.current = 'unsupported';
           }
         }
 
@@ -454,6 +546,9 @@ export function MonitoringProvider({ children }) {
       sessionProbesCount,
       lastBatchCount,
       totalSamples1h,
+      dbChecksSupported,
+      dbTotalChecks,
+      dbWorkerStats,
       activeProbedTargetsCount,
       recentlyUpdatedIds,
       clearProbeStream,
@@ -475,6 +570,9 @@ export function MonitoringProvider({ children }) {
       sessionProbesCount,
       lastBatchCount,
       totalSamples1h,
+      dbChecksSupported,
+      dbTotalChecks,
+      dbWorkerStats,
       activeProbedTargetsCount,
       recentlyUpdatedIds,
       clearProbeStream,

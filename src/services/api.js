@@ -264,6 +264,17 @@ export function normalizeWorker(raw = {}) {
     ? raw.assignedServices ?? raw.assigned_services ?? raw.targets
     : [];
 
+  const explicitTotalChecks = toNumOrNull(
+    raw.totalChecks ??
+      raw.total_checks ??
+      raw.checks_count ??
+      raw.so_ban_ghi ??
+      raw.records_count ??
+      raw.jobsCompleted ??
+      raw.jobs_completed ??
+      raw.checks_run
+  );
+
   return {
     id: String(raw.id ?? raw.worker_id ?? raw.node_id ?? 'unknown-worker'),
     name:
@@ -286,6 +297,9 @@ export function normalizeWorker(raw = {}) {
       raw.lastHeartbeat ??
       raw.last_heartbeat ??
       raw.last_heartbeat_at ??
+      raw.last_checked_at ??
+      raw.latest_check_at ??
+      raw.ban_ghi_moi_nhat ??
       raw.last_seen ??
       raw.updated_at ??
       null,
@@ -301,9 +315,8 @@ export function normalizeWorker(raw = {}) {
         raw.assignedServicesCount ?? raw.assigned_services_count ?? raw.targets_count
       ) ?? assignedList.length,
     assignedServices: assignedList,
-    jobsCompleted: Number(
-      raw.jobsCompleted ?? raw.jobs_completed ?? raw.total_checks ?? raw.checks_run ?? 0
-    ),
+    totalChecks: explicitTotalChecks,
+    jobsCompleted: Number(explicitTotalChecks ?? 0),
     jobsFailed: Number(
       raw.jobsFailed ?? raw.jobs_failed ?? raw.failed_checks ?? raw.errors_count ?? 0
     ),
@@ -412,10 +425,54 @@ export function normalizeService(raw = {}) {
       raw.checked_at ??
       raw.updated_at ??
       null,
+    endpointUrl: raw.endpointUrl ?? raw.endpoint_url ?? null,
     endpointType:
       raw.endpointType ?? raw.endpoint_type ?? raw.check_type ?? raw.protocol ?? 'Active Probe',
     description: raw.description ?? null,
-    workerId: raw.workerId ?? raw.worker_id ?? null,
+    workerId: raw.workerId ?? raw.worker_id ?? raw.node_id ?? null,
+    workerName: raw.workerName ?? raw.worker_name ?? raw.node_name ?? null,
+  };
+}
+
+export function normalizeServiceCheck(raw = {}) {
+  const providerName =
+    raw.providerName ??
+    raw.provider_name ??
+    (typeof raw.provider === 'string' ? raw.provider : null) ??
+    'Cloud / SaaS';
+  const explicitPid = raw.providerId ?? raw.provider_id;
+  const providerId =
+    explicitPid !== undefined && explicitPid !== null && explicitPid !== ''
+      ? String(explicitPid)
+      : toProviderSlug(providerName) || 'unknown';
+  const parsedRt = toNumOrNull(
+    raw.responseTime ?? raw.response_time_ms ?? raw.response_time ?? raw.latency_ms
+  );
+  const checkId = raw.id ?? raw.check_id ?? null;
+  const serviceId = String(raw.serviceId ?? raw.service_id ?? '');
+  const checkedAt =
+    raw.checkedAt ?? raw.checked_at ?? raw.created_at ?? raw.timestamp ?? null;
+
+  return {
+    eventKey: checkId !== null ? `db-check-${checkId}` : `${serviceId}-${checkedAt}`,
+    seq: checkId !== null ? Number(checkId) : null,
+    serviceId,
+    serviceName: raw.serviceName ?? raw.service_name ?? raw.name ?? `Service #${serviceId}`,
+    providerId,
+    providerName,
+    region: raw.region ?? raw.region_code ?? 'global',
+    status: normalizeStatus(raw.status),
+    httpStatus: raw.httpStatus ?? raw.http_status ?? raw.status_code ?? null,
+    responseTime: parsedRt !== null ? Math.round(parsedRt) : null,
+    deltaMs: null,
+    checkedAt,
+    endpointType:
+      raw.endpointType ?? raw.endpoint_type ?? raw.check_type ?? 'Active Probe',
+    workerId:
+      raw.workerId ?? raw.worker_id ?? raw.nodeId ?? raw.node_id ?? null,
+    workerName:
+      raw.workerName ?? raw.worker_name ?? raw.nodeName ?? raw.node_name ?? null,
+    isFresh: false,
   };
 }
 
@@ -619,6 +676,9 @@ export const monitoringApi = {
       outageServices: Number(raw.outageServices ?? raw.outage_services ?? 0),
       unknownServices: Number(raw.unknownServices ?? raw.unknown_services ?? 0),
       activeIncidents: Number(raw.activeIncidents ?? raw.active_incidents ?? 0),
+      totalChecks: toNumOrNull(
+        raw.totalChecks ?? raw.total_checks ?? raw.service_checks_count
+      ),
       totalWorkers: toNumOrNull(raw.totalWorkers ?? raw.total_workers),
       onlineWorkers: toNumOrNull(raw.onlineWorkers ?? raw.online_workers),
       updatedAt: raw.updatedAt ?? raw.updated_at ?? new Date().toISOString(),
@@ -968,6 +1028,51 @@ export const monitoringApi = {
   },
 
   // ======================== WORKER & HARDWARE MANAGEMENT ========================
+  async getServiceChecks({ page = 1, pageSize = 10, status, workerId, signal } = {}) {
+    try {
+      const offset = Math.max(0, (Number(page) - 1) * Number(pageSize));
+      const res = await apiClient.get(`${API_PATH_PREFIX}/checks`, {
+        signal,
+        params: {
+          page,
+          page_size: pageSize,
+          limit: pageSize,
+          offset,
+          status: status && status !== 'all' ? status : undefined,
+          node_id: workerId || undefined,
+        },
+      });
+      const payload = res.data;
+      const rawItems = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.checks)
+        ? payload.checks
+        : unwrapArray(payload);
+      const items = rawItems.map(normalizeServiceCheck);
+      const total = Number(
+        payload?.total ?? payload?.total_count ?? payload?.count ?? items.length
+      );
+      const workerStats = Array.isArray(payload?.worker_stats ?? payload?.workers)
+        ? payload.worker_stats ?? payload.workers
+        : [];
+
+      return {
+        supported: true,
+        total: Number.isFinite(total) ? total : items.length,
+        page: Number(payload?.page ?? page),
+        pageSize: Number(payload?.page_size ?? pageSize),
+        items,
+        workerStats,
+      };
+    } catch (err) {
+      const httpStatus = err?.response?.status;
+      if (httpStatus === 404 || httpStatus === 405 || httpStatus === 501) {
+        return { supported: false, total: null, items: [], workerStats: [] };
+      }
+      throw err;
+    }
+  },
+
   async getWorkers({ signal, params } = {}) {
     const res = await apiClient.get(`${API_PATH_PREFIX}/workers`, { signal, params });
     return unwrapArray(res.data).map(normalizeWorker);
