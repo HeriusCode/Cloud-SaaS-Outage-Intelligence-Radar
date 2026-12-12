@@ -26,7 +26,8 @@ export default function IncidentHistory() {
   const pageSize = 6;
 
   const fetchHistory = useCallback(async ({ signal }) => {
-    return monitoringApi.getIncidents({ signal });
+    const rows = await monitoringApi.getIncidents({ signal });
+    return [...rows].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
   }, []);
 
   const { data: incidentsData, loading, error, retry } = useMonitoringResource(fetchHistory, []);

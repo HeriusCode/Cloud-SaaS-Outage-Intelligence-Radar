@@ -103,9 +103,11 @@ export function MonitoringProvider({ children }) {
   const [dbTotalChecks, setDbTotalChecks] = useState(null);
   const [dbWorkerStats, setDbWorkerStats] = useState([]);
   const [activeProbedTargetsCount, setActiveProbedTargetsCount] = useState(0);
+  const [liveServiceStats, setLiveServiceStats] = useState(null);
   const [recentlyUpdatedIds, setRecentlyUpdatedIds] = useState(() => new Set());
 
   const inFlightRef = useRef(false);
+  const heartbeatControllerRef = useRef(null);
   const lastSeenMapRef = useRef(() => {
     if (!initialStream.seenById) return null;
     const m = new Map();
@@ -171,7 +173,11 @@ export function MonitoringProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    heartbeatControllerRef.current = new AbortController();
     return () => {
+      if (heartbeatControllerRef.current) {
+        heartbeatControllerRef.current.abort();
+      }
       if (clearFreshTimerRef.current) {
         window.clearTimeout(clearFreshTimerRef.current);
       }
@@ -229,6 +235,13 @@ export function MonitoringProvider({ children }) {
       return Number.isFinite(ms) && nowMs - ms <= recentWindowMs;
     }).length;
     setActiveProbedTargetsCount(activeCount);
+
+    setLiveServiceStats({
+      totalServices: servicesList.length,
+      operationalServices: servicesList.filter((s) => s.status === 'operational').length,
+      degradedServices: servicesList.filter((s) => s.status === 'degraded').length,
+      outageServices: servicesList.filter((s) => s.status === 'outage').length,
+    });
 
     // Khởi tạo lần đầu tiên khi trình duyệt chưa từng lưu localStorage
     if (lastSeenMapRef.current === null) {
@@ -413,7 +426,7 @@ export function MonitoringProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
+    const activeSignal = heartbeatControllerRef.current?.signal;
 
     async function checkHeartbeat() {
       if (inFlightRef.current) return;
@@ -433,16 +446,16 @@ export function MonitoringProvider({ children }) {
         }
 
         const [sumRes, svcRes, metRes, chkRes] = await Promise.allSettled([
-          monitoringApi.getDashboardSummary({ signal: controller.signal }),
-          monitoringApi.getServices({ signal: controller.signal }),
+          monitoringApi.getDashboardSummary({ signal: activeSignal }),
+          monitoringApi.getServices({ signal: activeSignal }),
           shouldFetchMetrics
-            ? monitoringApi.getResponseTimeMetrics({ signal: controller.signal })
+            ? monitoringApi.getResponseTimeMetrics({ signal: activeSignal })
             : Promise.resolve(null),
           shouldProbeDbChecks
             ? monitoringApi.getServiceChecks({
                 page: 1,
                 pageSize: 8,
-                signal: controller.signal,
+                signal: activeSignal,
               })
             : Promise.resolve(null),
         ]);
@@ -504,11 +517,6 @@ export function MonitoringProvider({ children }) {
     }
 
     checkHeartbeat();
-
-    return () => {
-      controller.abort();
-      inFlightRef.current = false;
-    };
   }, [refreshTick, ingestLiveServicesSnapshot]);
 
   useEffect(() => {
@@ -550,6 +558,7 @@ export function MonitoringProvider({ children }) {
       dbTotalChecks,
       dbWorkerStats,
       activeProbedTargetsCount,
+      liveServiceStats,
       recentlyUpdatedIds,
       clearProbeStream,
     }),
@@ -574,6 +583,7 @@ export function MonitoringProvider({ children }) {
       dbTotalChecks,
       dbWorkerStats,
       activeProbedTargetsCount,
+      liveServiceStats,
       recentlyUpdatedIds,
       clearProbeStream,
     ]
@@ -598,6 +608,8 @@ export function useMonitoringResource(fetcher, deps = []) {
   const [error, setError] = useState(null);
   const busyRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
+  const controllerRef = useRef(null);
+  const mountedTickRef = useRef(refreshTick);
 
   const execute = useCallback(
     async (signal) => {
@@ -631,17 +643,34 @@ export function useMonitoringResource(fetcher, deps = []) {
     [...deps]
   );
 
+  // Chỉ hủy request khi component unmount hoặc khi tham số deps (vd route :id) thay đổi
   useEffect(() => {
     const controller = new AbortController();
+    controllerRef.current = controller;
+    mountedTickRef.current = refreshTick;
     execute(controller.signal);
     return () => {
       controller.abort();
       busyRef.current = false;
     };
-  }, [execute, refreshTick]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [execute]);
+
+  // Khi đến chu kỳ Poll mới: nếu request trước chưa tải xong (busyRef = true) thì KHÔNG hủy request đang chạy
+  useEffect(() => {
+    if (refreshTick === mountedTickRef.current) return;
+    if (!busyRef.current && controllerRef.current) {
+      execute(controllerRef.current.signal);
+    }
+  }, [refreshTick, execute]);
 
   const retry = useCallback(() => {
+    if (controllerRef.current) {
+      controllerRef.current.abort();
+    }
     const controller = new AbortController();
+    controllerRef.current = controller;
+    busyRef.current = false;
     execute(controller.signal);
   }, [execute]);
 

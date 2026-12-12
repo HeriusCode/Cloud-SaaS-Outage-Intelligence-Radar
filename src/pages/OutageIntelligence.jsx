@@ -78,6 +78,14 @@ export default function OutageIntelligence() {
     const targetId = baseActiveIncident?.id;
     if (!targetId || detailedIncidentMap[targetId]) return undefined;
 
+    const existingSources = baseActiveIncident?.intelligenceSources;
+    const alreadyHasEvidence = Boolean(
+      existingSources?.publicStatus?.summary ||
+        existingSources?.activeProbe?.summary ||
+        existingSources?.dependencyAnalysis?.summary
+    );
+    if (alreadyHasEvidence) return undefined;
+
     const controller = new AbortController();
     monitoringApi
       .getIncidentById(targetId, { signal: controller.signal })
@@ -91,7 +99,13 @@ export default function OutageIntelligence() {
       });
 
     return () => controller.abort();
-  }, [baseActiveIncident?.id, detailedIncidentMap]);
+  }, [baseActiveIncident, detailedIncidentMap]);
+
+  const openIncidentsCount = useMemo(
+    () => incidents.filter((i) => String(i.status).toLowerCase() !== 'resolved').length,
+    [incidents]
+  );
+  const resolvedIncidentsCount = incidents.length - openIncidentsCount;
 
   const activeIncident = baseActiveIncident
     ? detailedIncidentMap[baseActiveIncident.id] || baseActiveIncident
@@ -176,9 +190,9 @@ export default function OutageIntelligence() {
             aria-label="Lọc trạng thái sự cố"
             className="bg-white dark:bg-noc-surface border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500 dark:focus:border-cyan-400"
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="active">Đang diễn ra (Active)</option>
-            <option value="resolved">Đã khắc phục (Resolved)</option>
+            <option value="all">Tất cả trạng thái ({incidents.length})</option>
+            <option value="active">Đang diễn ra — Active ({openIncidentsCount})</option>
+            <option value="resolved">Đã khắc phục — Resolved ({resolvedIncidentsCount})</option>
           </select>
 
           {(severityFilter !== 'all' || providerFilter !== 'all' || statusFilter !== 'all') && (

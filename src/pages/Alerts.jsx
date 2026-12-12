@@ -194,47 +194,57 @@ export default function Alerts() {
               <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70 text-xs sm:text-sm">
                 {paginatedAlerts.map((alert) => {
                   const isAck = String(alert.effectiveAck).toLowerCase() === 'acknowledged';
-                  const isDelivered = ['delivered', 'sent', 'ok', 'success'].includes(
-                    String(alert.deliveryStatus).toLowerCase()
-                  );
+                  const statusLower = String(alert.deliveryStatus).toLowerCase();
+                  const isDelivered = ['delivered', 'sent', 'ok', 'success'].includes(statusLower);
+                  const isFailed = ['failed', 'error', 'timeout'].includes(statusLower);
 
                   return (
                     <tr
                       key={alert.id}
                       className="hover:bg-sky-500/[0.05] dark:hover:bg-cyan-500/[0.04] transition-colors"
                     >
-                      <td className="px-4 py-3.5 max-w-md">
-                        <div className="font-bold text-slate-900 dark:text-slate-100">
+                      <td className="px-4 py-3.5 max-w-sm">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 break-words">
                           {alert.title}
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed whitespace-pre-line break-words">
                           {alert.message}
                         </p>
-                        <span className="inline-block mt-1 text-[11px] font-mono text-slate-500">
-                          {alert.id} • {alert.channel}
+                        <span
+                          className="inline-block mt-1 text-[11px] font-mono text-slate-500 max-w-[280px] truncate align-bottom"
+                          title={
+                            alert.recipient
+                              ? `#${alert.id} • ${alert.channel} (${alert.recipient})`
+                              : `#${alert.id} • ${alert.channel}`
+                          }
+                        >
+                          #{alert.id} • {alert.channel}
+                          {alert.recipient ? ` • ${alert.recipient}` : ''}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-semibold text-sky-700 dark:text-cyan-300 whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 font-semibold text-sky-700 dark:text-cyan-300 whitespace-nowrap">
                         {alert.providerName}
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 whitespace-nowrap">
                         <StatusBadge severity={alert.severity} size="xs" />
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {formatDateTime(alert.createdAt)}
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                             isDelivered
                               ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/35 dark:text-emerald-400'
+                              : isFailed
+                              ? 'bg-rose-500/15 text-rose-700 border-rose-500/35 dark:text-rose-400'
                               : 'bg-amber-500/15 text-amber-700 border-amber-500/35 dark:text-amber-300'
                           }`}
                         >
                           {alert.deliveryStatus}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td className="px-3.5 py-3.5 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => toggleLocalAck(alert.id)}

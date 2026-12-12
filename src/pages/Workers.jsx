@@ -572,11 +572,15 @@ export default function Workers() {
                             )}
                           </strong>
                         </span>
-                        {worker.sessionNodeCount > 0 && (
+                        {worker.isStaleHeartbeat ? (
+                          <span className="text-amber-600 dark:text-amber-400 font-bold">
+                            ⚠ Ngừng gửi dữ liệu &gt; 15 phút
+                          </span>
+                        ) : worker.sessionNodeCount > 0 ? (
                           <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                             +{worker.sessionNodeCount} mới trong phiên
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );

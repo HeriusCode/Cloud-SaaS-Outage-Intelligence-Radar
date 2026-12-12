@@ -47,14 +47,15 @@ const NAV_GROUPS = [
 
 export default function Sidebar({ mobileOpen, onCloseMobile }) {
   const location = useLocation();
-  const { summary } = useMonitoring();
+  const { summary, liveServiceStats } = useMonitoring();
 
-  const rawTotal = Number(summary?.totalServices || 0);
-  const hasData = Boolean(summary) && rawTotal > 0;
+  const effectiveStats = liveServiceStats || summary;
+  const rawTotal = Number(effectiveStats?.totalServices || 0);
+  const hasData = Boolean(effectiveStats) && rawTotal > 0;
   const total = Math.max(1, rawTotal);
-  const okCount = Number(summary?.operationalServices ?? 0);
-  const degCount = Number(summary?.degradedServices ?? 0);
-  const outCount = Number(summary?.outageServices ?? 0);
+  const okCount = Number(effectiveStats?.operationalServices ?? 0);
+  const degCount = Number(effectiveStats?.degradedServices ?? 0);
+  const outCount = Number(effectiveStats?.outageServices ?? 0);
   const healthPct = hasData ? `${Math.round((okCount / total) * 100)}%` : '--%';
 
   return (
@@ -143,11 +144,16 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
 
         {/* Bottom Global Service Health Telemetry */}
         <div className="p-3 border-t border-slate-200/90 dark:border-slate-800/80 shrink-0">
-          <div className="noc-subsurface rounded-xl p-3.5 border border-slate-200 dark:border-cyan-500/15 text-xs space-y-2.5">
+          <NavLink
+            to="/services"
+            onClick={onCloseMobile}
+            className="block noc-subsurface rounded-xl p-3.5 border border-slate-200 hover:border-sky-400/50 dark:border-cyan-500/15 dark:hover:border-cyan-400/40 text-xs space-y-2.5 transition-colors"
+            title=" Sức khỏe trực tiếp của toàn bộ Cloud/SaaS Services đang theo dõi"
+          >
             <div className="flex items-center justify-between">
               <span className="text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1.5 text-[11px]">
                 <Activity className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
-                Fleet Availability
+                Service Health {hasData ? `(${rawTotal})` : ''}
               </span>
               <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs">
                 {healthPct}
@@ -176,24 +182,24 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
             <div className="grid grid-cols-3 gap-1.5 pt-0.5 text-[11px] font-mono text-center">
               <div className="rounded-lg bg-emerald-50/90 dark:bg-[#050a15]/80 border border-emerald-300/60 dark:border-emerald-500/20 py-1">
                 <span className="text-emerald-700 dark:text-emerald-400 font-bold">
-                  {summary?.operationalServices ?? '--'}
+                  {hasData ? okCount : '--'}
                 </span>
                 <span className="block text-[9px] text-slate-500 dark:text-slate-400">ONLINE</span>
               </div>
               <div className="rounded-lg bg-amber-50/90 dark:bg-[#050a15]/80 border border-amber-300/60 dark:border-amber-500/20 py-1">
                 <span className="text-amber-700 dark:text-amber-400 font-bold">
-                  {summary?.degradedServices ?? '--'}
+                  {hasData ? degCount : '--'}
                 </span>
                 <span className="block text-[9px] text-slate-500 dark:text-slate-400">DEGRADED</span>
               </div>
               <div className="rounded-lg bg-rose-50/90 dark:bg-[#050a15]/80 border border-rose-300/60 dark:border-rose-500/20 py-1">
                 <span className="text-rose-700 dark:text-rose-400 font-bold">
-                  {summary?.outageServices ?? '--'}
+                  {hasData ? outCount : '--'}
                 </span>
                 <span className="block text-[9px] text-slate-500 dark:text-slate-400">OUTAGE</span>
               </div>
             </div>
-          </div>
+          </NavLink>
         </div>
       </aside>
     </>

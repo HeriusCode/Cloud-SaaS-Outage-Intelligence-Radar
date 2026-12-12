@@ -123,9 +123,8 @@ export default function LiveProbeStream({ defaultPageSize = 8, compact = false }
     return sourceList.filter((e) => e.status === statusFilter);
   }, [sourceList, statusFilter]);
 
-  const totalRecords = dbChecksSupported
-    ? dbPageData.total || dbTotalChecks || 0
-    : filteredLocalEvents.length;
+  const syncedDbTotal = Math.max(dbPageData.total || 0, dbTotalChecks || 0);
+  const totalRecords = dbChecksSupported ? syncedDbTotal : filteredLocalEvents.length;
 
   const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
 
@@ -207,13 +206,13 @@ export default function LiveProbeStream({ defaultPageSize = 8, compact = false }
 
         {/* Live Growing Counters & Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {(dbTotalChecks !== null || totalSamples1h !== null) && (
+          {(syncedDbTotal > 0 || totalSamples1h !== null) && (
             <div className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#081224] border border-slate-200 dark:border-slate-800 text-xs font-mono">
               <span className="text-slate-500 dark:text-slate-400">
-                {dbTotalChecks !== null ? 'Tổng bản ghi DB: ' : 'Mẫu đo (1h): '}
+                {syncedDbTotal > 0 ? 'Tổng bản ghi DB: ' : 'Mẫu đo (1h): '}
               </span>
               <strong className="text-sky-700 dark:text-cyan-300">
-                {(dbTotalChecks ?? totalSamples1h).toLocaleString('vi-VN')}
+                {(syncedDbTotal > 0 ? syncedDbTotal : totalSamples1h).toLocaleString('vi-VN')}
               </strong>
             </div>
           )}

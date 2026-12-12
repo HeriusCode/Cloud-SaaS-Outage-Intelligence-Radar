@@ -33,7 +33,13 @@ export default function Dashboard() {
       monitoringApi.getDashboardSummary({ signal }),
       monitoringApi.getProviders({ signal }),
       monitoringApi.getMonitoringRegions({ signal }),
-      monitoringApi.getIncidents({ signal }),
+      monitoringApi
+        .getIncidents({ signal, params: { status: 'OPEN', limit: 6 } })
+        .then((openList) =>
+          openList.length > 0
+            ? openList
+            : monitoringApi.getIncidents({ signal, params: { limit: 6 } })
+        ),
       monitoringApi.getResponseTimeMetrics({ signal }),
       monitoringApi.getServices({ signal }),
     ]);

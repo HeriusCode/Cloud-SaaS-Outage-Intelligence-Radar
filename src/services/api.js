@@ -275,6 +275,31 @@ export function normalizeWorker(raw = {}) {
       raw.checks_run
   );
 
+  const resolvedHeartbeat =
+    raw.lastHeartbeat ??
+    raw.last_heartbeat ??
+    raw.last_heartbeat_at ??
+    raw.last_checked_at ??
+    raw.latest_check_at ??
+    raw.ban_ghi_moi_nhat ??
+    raw.last_seen ??
+    raw.updated_at ??
+    null;
+
+  let computedStatus = normalizeWorkerStatus(
+    raw.status ??
+      raw.state ??
+      (raw.is_online === true ? 'online' : raw.is_online === false ? 'offline' : null)
+  );
+  let isStaleHeartbeat = false;
+  if (computedStatus === 'online' && resolvedHeartbeat) {
+    const hbMs = new Date(resolvedHeartbeat).getTime();
+    if (Number.isFinite(hbMs) && Date.now() - hbMs > 15 * 60 * 1000) {
+      computedStatus = 'degraded';
+      isStaleHeartbeat = true;
+    }
+  }
+
   return {
     id: String(raw.id ?? raw.worker_id ?? raw.node_id ?? 'unknown-worker'),
     name:
@@ -285,24 +310,12 @@ export function normalizeWorker(raw = {}) {
       raw.hostname ??
       'Worker Node',
     role: raw.role ?? raw.type ?? raw.worker_type ?? 'Active Probe Worker',
-    status: normalizeWorkerStatus(
-      raw.status ??
-        raw.state ??
-        (raw.is_online === true ? 'online' : raw.is_online === false ? 'offline' : null)
-    ),
+    status: computedStatus,
+    isStaleHeartbeat,
     version: raw.version ?? raw.agent_version ?? null,
     location: raw.location ?? raw.region ?? raw.zone ?? null,
     ip: raw.ip ?? raw.ip_address ?? hw.ip ?? null,
-    lastHeartbeat:
-      raw.lastHeartbeat ??
-      raw.last_heartbeat ??
-      raw.last_heartbeat_at ??
-      raw.last_checked_at ??
-      raw.latest_check_at ??
-      raw.ban_ghi_moi_nhat ??
-      raw.last_seen ??
-      raw.updated_at ??
-      null,
+    lastHeartbeat: resolvedHeartbeat,
     uptime: formatUptimeValue(raw.uptime ?? raw.uptime_seconds ?? hw.uptime_seconds),
     heartbeatPingMs: toNumOrNull(
       raw.heartbeatPingMs ?? raw.heartbeat_ping_ms ?? raw.ping_ms ?? raw.latency_ms
@@ -462,7 +475,8 @@ export function normalizeServiceCheck(raw = {}) {
     providerName,
     region: raw.region ?? raw.region_code ?? 'global',
     status: normalizeStatus(raw.status),
-    httpStatus: raw.httpStatus ?? raw.http_status ?? raw.status_code ?? null,
+    httpStatus:
+      raw.httpStatus ?? raw.http_status ?? raw.http_code ?? raw.status_code ?? null,
     responseTime: parsedRt !== null ? Math.round(parsedRt) : null,
     deltaMs: null,
     checkedAt,
@@ -520,10 +534,29 @@ export function normalizeRegionPoint(raw = {}) {
 
 export function normalizeIncident(raw = {}) {
   const sources = raw.intelligenceSources ?? raw.intelligence_sources ?? {};
-  const publicSrc = sources.publicStatus ?? sources.public_status ?? raw.public_source ?? null;
-  const probeSrc = sources.activeProbe ?? sources.active_probe ?? raw.probe_result ?? null;
+  const evLayers = raw.evidenceLayers ?? raw.evidence_layers ?? {};
+
+  const publicSrc =
+    sources.publicStatus ??
+    sources.public_status ??
+    evLayers.public_feed ??
+    raw.public_source ??
+    null;
+  const probeSrc =
+    sources.activeProbe ??
+    sources.active_probe ??
+    evLayers.active_probe ??
+    raw.probe_result ??
+    null;
   const depSrc =
-    sources.dependencyAnalysis ?? sources.dependency_analysis ?? raw.dependency_impact ?? null;
+    sources.dependencyAnalysis ??
+    sources.dependency_analysis ??
+    evLayers.dependency ??
+    raw.dependency_impact ??
+    null;
+
+  const firstProbeCheck = Array.isArray(probeSrc?.checks) ? probeSrc.checks[0] : null;
+  const firstPublicItem = Array.isArray(publicSrc?.items) ? publicSrc.items[0] : null;
 
   const providerName =
     raw.providerName ??
@@ -537,12 +570,13 @@ export function normalizeIncident(raw = {}) {
       : toProviderSlug(providerName) || 'unknown';
 
   const rawAffected = raw.affectedServices ?? raw.affected_services;
+  const rawImpacted = Array.isArray(raw.impacted_services) ? raw.impacted_services : [];
   const singleService = raw.serviceName ?? raw.service_name;
-  const affectedServices = Array.isArray(rawAffected)
+  const affectedServices = Array.isArray(rawAffected) && rawAffected.length > 0
     ? rawAffected
     : singleService
-    ? [singleService]
-    : [];
+    ? Array.from(new Set([singleService, ...rawImpacted.filter((x) => typeof x === 'string')]))
+    : rawImpacted.filter((x) => typeof x === 'string');
 
   const startedAt = raw.startedAt ?? raw.started_at ?? raw.start_time ?? null;
   const resolvedAt = raw.resolvedAt ?? raw.resolved_at ?? raw.resolved_time ?? null;
@@ -567,10 +601,18 @@ export function normalizeIncident(raw = {}) {
       publicStatus: publicSrc
         ? {
             available: Boolean(publicSrc.available ?? true),
-            sourceName: publicSrc.sourceName ?? publicSrc.source_name ?? 'Public Status Feed',
-            reportedStatus: publicSrc.reportedStatus ?? publicSrc.reported_status ?? null,
+            sourceName:
+              publicSrc.sourceName ??
+              publicSrc.source_name ??
+              firstPublicItem?.source_name ??
+              'Public Status Feed',
+            reportedStatus:
+              publicSrc.reportedStatus ??
+              publicSrc.reported_status ??
+              firstPublicItem?.reported_status ??
+              null,
             reportedAt: publicSrc.reportedAt ?? publicSrc.reported_at ?? null,
-            summary: publicSrc.summary ?? null,
+            summary: publicSrc.summary ?? firstPublicItem?.summary ?? null,
           }
         : {
             available: false,
@@ -582,11 +624,27 @@ export function normalizeIncident(raw = {}) {
       activeProbe: probeSrc
         ? {
             available: Boolean(probeSrc.available ?? true),
-            probeLocation: probeSrc.probeLocation ?? probeSrc.probe_location ?? null,
-            httpStatus: probeSrc.httpStatus ?? probeSrc.http_status ?? null,
-            latencyMs: probeSrc.latencyMs ?? probeSrc.latency_ms ?? null,
+            probeLocation:
+              probeSrc.probeLocation ??
+              probeSrc.probe_location ??
+              firstProbeCheck?.node_name ??
+              null,
+            httpStatus:
+              probeSrc.httpStatus ??
+              probeSrc.http_status ??
+              firstProbeCheck?.http_code ??
+              null,
+            latencyMs:
+              probeSrc.latencyMs ??
+              probeSrc.latency_ms ??
+              firstProbeCheck?.response_time_ms ??
+              null,
             packetLossPct: probeSrc.packetLossPct ?? probeSrc.packet_loss_pct ?? null,
-            checkedAt: probeSrc.checkedAt ?? probeSrc.checked_at ?? null,
+            checkedAt:
+              probeSrc.checkedAt ??
+              probeSrc.checked_at ??
+              firstProbeCheck?.checked_at ??
+              null,
             summary: probeSrc.summary ?? null,
           }
         : {
@@ -603,8 +661,10 @@ export function normalizeIncident(raw = {}) {
             available: Boolean(depSrc.available ?? true),
             engineName:
               depSrc.engineName ?? depSrc.engine_name ?? 'Backend Dependency Analyzer',
-            downstreamNodes: Array.isArray(depSrc.downstreamNodes ?? depSrc.downstream_nodes)
-              ? depSrc.downstreamNodes ?? depSrc.downstream_nodes
+            downstreamNodes: Array.isArray(
+              depSrc.downstreamNodes ?? depSrc.downstream_nodes ?? depSrc.impacted_services
+            )
+              ? depSrc.downstreamNodes ?? depSrc.downstream_nodes ?? depSrc.impacted_services
               : [],
             summary: depSrc.summary ?? null,
           }
@@ -781,14 +841,57 @@ export const monitoringApi = {
   },
 
   async getIncidents({ signal, params } = {}) {
-    const res = await apiClient.get(`${API_PATH_PREFIX}/incidents`, { signal, params });
-    return unwrapArray(res.data).map(normalizeIncident);
+    const incidentTimeout = Math.max(ENV_API_TIMEOUT, 35000);
+
+    // Nếu gọi kèm bộ lọc cụ thể (vd status=OPEN, limit=15) thì truy vấn thẳng với timeout 35s
+    if (params && Object.keys(params).length > 0) {
+      const res = await apiClient.get(`${API_PATH_PREFIX}/incidents`, {
+        signal,
+        params,
+        timeout: incidentTimeout,
+      });
+      return unwrapArray(res.data).map(normalizeIncident);
+    }
+
+    // Mặc định: ưu tiên tải toàn bộ sự cố OPEN (để khớp 100% với badge đỏ Active Incidents)
+    // kết hợp 20 bản ghi gần nhất để giảm 60% tải truy vấn so với limit=50 mặc định của Backend
+    const openRes = await apiClient.get(`${API_PATH_PREFIX}/incidents`, {
+      signal,
+      params: { status: 'OPEN', limit: 30 },
+      timeout: incidentTimeout,
+    });
+    const openIncidents = unwrapArray(openRes.data).map(normalizeIncident);
+
+    let recentIncidents = [];
+    try {
+      const recentRes = await apiClient.get(`${API_PATH_PREFIX}/incidents`, {
+        signal,
+        params: { limit: 20 },
+        timeout: incidentTimeout,
+      });
+      recentIncidents = unwrapArray(recentRes.data).map(normalizeIncident);
+    } catch {
+      // Nếu nhánh lịch sử chậm thì vẫn trả ngay danh sách OPEN đã lấy được
+    }
+
+    const mergedMap = new Map();
+    openIncidents.forEach((inc) => mergedMap.set(inc.id, inc));
+    recentIncidents.forEach((inc) => {
+      if (!mergedMap.has(inc.id)) mergedMap.set(inc.id, inc);
+    });
+
+    return Array.from(mergedMap.values()).sort((a, b) => {
+      const aOpen = String(a.status).toLowerCase() !== 'resolved';
+      const bOpen = String(b.status).toLowerCase() !== 'resolved';
+      if (aOpen !== bOpen) return aOpen ? -1 : 1;
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
   },
 
   async getIncidentById(id, { signal } = {}) {
     const res = await apiClient.get(
       `${API_PATH_PREFIX}/incidents/${encodeURIComponent(id)}`,
-      { signal }
+      { signal, timeout: Math.max(ENV_API_TIMEOUT, 35000) }
     );
     const obj = unwrapObject(res.data);
     return Object.keys(obj).length ? normalizeIncident(obj) : null;
@@ -968,52 +1071,89 @@ export const monitoringApi = {
   },
 
   async getAlerts({ signal } = {}) {
-    const [alertSettled, incSettled] = await Promise.allSettled([
-      apiClient.get(`${API_PATH_PREFIX}/alerts`, { signal }),
-      apiClient.get(`${API_PATH_PREFIX}/incidents`, { signal }),
-    ]);
+    const res = await apiClient.get(`${API_PATH_PREFIX}/alerts`, { signal });
+    const alerts = unwrapArray(res.data).map(normalizeAlert);
 
-    if (alertSettled.status === 'rejected') {
-      throw alertSettled.reason;
-    }
-
-    const alerts = unwrapArray(alertSettled.value.data).map(normalizeAlert);
-    const incidents =
-      incSettled.status === 'fulfilled'
-        ? unwrapArray(incSettled.value.data).map(normalizeIncident)
-        : [];
-    const incById = new Map(incidents.map((inc) => [inc.id, inc]));
-
-    const KNOWN_PROVIDERS = ['AWS', 'Azure', 'Google Cloud', 'Cloudflare', 'GitHub', 'GitLab'];
+    const PROVIDER_MATCHERS = [
+      { name: 'Google Cloud', keywords: ['google cloud', 'google public dns', 'gcp'] },
+      { name: 'AWS', keywords: ['aws', 'ec2', 's3', 'rds', 'amazon'] },
+      { name: 'Azure', keywords: ['azure', 'microsoft'] },
+      {
+        name: 'Cloudflare',
+        keywords: ['cloudflare', 'workers', 'r2', 'beirut', 'ssl certificate'],
+      },
+      {
+        name: 'GitHub',
+        keywords: ['github', 'copilot', 'pull requests'],
+      },
+      { name: 'GitLab', keywords: ['gitlab'] },
+    ];
 
     return alerts.map((alert) => {
-      const linked = alert.incidentId ? incById.get(alert.incidentId) : null;
-      let inferredProvider = alert.providerName || linked?.providerName || null;
-      if (!inferredProvider && alert.message) {
-        const msgLower = alert.message.toLowerCase();
-        inferredProvider =
-          KNOWN_PROVIDERS.find((p) => msgLower.includes(p.toLowerCase())) || null;
+      const msg = String(alert.message || '');
+      const msgLower = msg.toLowerCase();
+
+      let inferredProvider = alert.providerName || null;
+      if (!inferredProvider) {
+        const found = PROVIDER_MATCHERS.find((pm) =>
+          pm.keywords.some((kw) => msgLower.includes(kw))
+        );
+        inferredProvider = found ? found.name : null;
       }
 
       const finalProviderName = inferredProvider || 'NOC Webhook';
       const finalProviderId =
         alert.providerId !== 'unknown'
           ? alert.providerId
-          : linked?.providerId || toProviderSlug(finalProviderName) || 'unknown';
+          : toProviderSlug(finalProviderName) || 'unknown';
+
+      const isRecovery =
+        msgLower.includes('hoạt động trở lại') ||
+        msgLower.includes('khôi phục') ||
+        msgLower.includes('resolved');
+
+      let inferredSeverity = alert.severity;
+      if (!inferredSeverity) {
+        if (isRecovery) {
+          inferredSeverity = 'low';
+        } else if (
+          msgLower.includes('critical') ||
+          /dây chuyền\s*\(\s*[1-9]\d*\s*\)/i.test(msg)
+        ) {
+          inferredSeverity = 'critical';
+        } else if (msgLower.includes('gián đoạn') || msgLower.includes('outage')) {
+          inferredSeverity = 'medium';
+        } else {
+          inferredSeverity = 'low';
+        }
+      }
+
+      let derivedTitle = alert.title;
+      if (
+        !derivedTitle ||
+        derivedTitle === 'System Alert' ||
+        /^Incident Alert #\d+$/i.test(derivedTitle)
+      ) {
+        const recMatch = msg.match(/Dịch vụ\s+(.+?)\s*\(Incident\s*#(\d+)\)/i);
+        const incMatch = msg.match(/Sự cố\s*#(\d+):\s*([^\n.]+?)(?:\s+đang gặp|\n|$)/i);
+        if (isRecovery && recMatch) {
+          derivedTitle = `Khôi phục: ${recMatch[1].trim()} (#${recMatch[2]})`;
+        } else if (incMatch) {
+          derivedTitle = `Cảnh báo #${incMatch[1]}: ${incMatch[2].trim()}`;
+        } else if (alert.incidentId) {
+          derivedTitle = isRecovery
+            ? `Khôi phục sự cố #${alert.incidentId}`
+            : `Cảnh báo sự cố #${alert.incidentId}`;
+        }
+      }
 
       return {
         ...alert,
-        title:
-          alert.title === 'System Alert' && linked?.title
-            ? linked.title
-            : alert.title,
+        title: derivedTitle || 'System Alert',
         providerId: finalProviderId,
         providerName: finalProviderName,
-        severity: alert.severity || linked?.severity || 'low',
-        channel:
-          alert.recipient && !String(alert.channel).includes('•')
-            ? `${alert.channel} (${alert.recipient})`
-            : alert.channel,
+        severity: inferredSeverity,
+        isRecovery,
       };
     });
   },
