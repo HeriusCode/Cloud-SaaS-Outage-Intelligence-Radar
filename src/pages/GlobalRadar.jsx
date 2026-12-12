@@ -192,7 +192,7 @@ export default function GlobalRadar() {
           </div>
 
           {activeRegion && (
-            <div className="my-3 p-3.5 rounded-xl bg-gradient-to-br from-sky-50 via-white to-slate-50 dark:from-cyan-500/12 dark:via-blue-500/6 dark:to-slate-900/90 border border-sky-300/80 dark:border-cyan-400/35 text-xs space-y-2.5 shrink-0">
+            <div className="my-3 p-3.5 rounded-xl bg-gradient-to-br from-sky-50 via-white to-slate-50 dark:from-[#0b1d36] dark:via-[#081529] dark:to-[#060f1e] border border-sky-300/80 dark:border-cyan-400/35 text-xs space-y-2.5 shrink-0 shadow-sm dark:shadow-lg dark:shadow-black/40">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <ProviderEmblem

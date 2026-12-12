@@ -4,12 +4,12 @@ import React from 'react';
  * Bộ biểu tượng Vector SVG sắc nét cho các nhà cung cấp Cloud & SaaS (Hỗ trợ cả Light & Dark Mode)
  */
 export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' }) {
-  const key = String(providerId || name).toLowerCase();
+  const key = `${providerId || ''} ${name || ''}`.toLowerCase();
 
   if (key.includes('aws') || key.includes('amazon')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-amber-500/20 via-orange-500/10 to-white dark:to-slate-900 border border-amber-400/45 dark:border-amber-400/30 flex items-center justify-center shadow-inner shadow-amber-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-amber-500/20 via-orange-500/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-amber-400/45 dark:border-amber-400/30 flex items-center justify-center shadow-inner shadow-amber-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path
@@ -34,7 +34,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('azure') || key.includes('microsoft')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-sky-500/20 via-blue-600/10 to-white dark:to-slate-900 border border-sky-400/45 dark:border-sky-400/35 flex items-center justify-center shadow-inner shadow-sky-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-sky-500/20 via-blue-600/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-sky-400/45 dark:border-sky-400/35 flex items-center justify-center shadow-inner shadow-sky-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path d="M15.5 7L7 26H14L19.5 13.5L15.5 7Z" fill="#0ea5e9" />
@@ -48,7 +48,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('gcp') || key.includes('google')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-blue-500/20 via-emerald-500/10 to-white dark:to-slate-900 border border-blue-400/45 dark:border-blue-400/35 flex items-center justify-center shadow-inner shadow-blue-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-blue-500/20 via-emerald-500/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-blue-400/45 dark:border-blue-400/35 flex items-center justify-center shadow-inner shadow-blue-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path
@@ -78,7 +78,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('cloudflare')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-orange-500/20 via-amber-500/10 to-white dark:to-slate-900 border border-orange-400/45 dark:border-orange-400/35 flex items-center justify-center shadow-inner shadow-orange-500/10 shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-orange-500/20 via-amber-500/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-orange-400/45 dark:border-orange-400/35 flex items-center justify-center shadow-inner shadow-orange-500/10 shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path
@@ -101,7 +101,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('github')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-slate-400/20 via-slate-500/10 to-white dark:to-slate-900 border border-slate-400/45 dark:border-slate-400/35 flex items-center justify-center shadow-inner shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-slate-400/20 via-slate-500/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-slate-400/45 dark:border-slate-400/35 flex items-center justify-center shadow-inner shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-5 h-5 fill-slate-800 dark:fill-slate-100">
           <path
@@ -117,7 +117,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('gitlab')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-rose-500/20 via-orange-500/10 to-white dark:to-slate-900 border border-rose-400/45 dark:border-rose-400/35 flex items-center justify-center shadow-inner shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-rose-500/20 via-orange-500/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-rose-400/45 dark:border-rose-400/35 flex items-center justify-center shadow-inner shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <path d="M18 29L24.5 14H11.5L18 29Z" fill="#e11d48" />
@@ -133,7 +133,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
   if (key.includes('discord')) {
     return (
       <div
-        className={`${className} rounded-xl bg-gradient-to-br from-indigo-500/20 via-violet-500/10 to-white dark:to-slate-900 border border-indigo-400/45 dark:border-indigo-400/35 flex items-center justify-center shadow-inner shrink-0`}
+        className={`${className} rounded-xl bg-gradient-to-br from-indigo-500/20 via-violet-500/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-indigo-400/45 dark:border-indigo-400/35 flex items-center justify-center shadow-inner shrink-0`}
       >
         <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
           <rect
@@ -162,7 +162,7 @@ export function ProviderEmblem({ providerId, name = '', className = 'w-10 h-10' 
 
   return (
     <div
-      className={`${className} rounded-xl bg-gradient-to-br from-cyan-500/20 via-blue-500/10 to-white dark:to-slate-900 border border-cyan-400/45 dark:border-cyan-400/35 flex items-center justify-center shrink-0`}
+      className={`${className} rounded-xl bg-gradient-to-br from-cyan-500/20 via-blue-500/10 to-white dark:via-slate-900/80 dark:to-slate-950 border border-cyan-400/45 dark:border-cyan-400/35 flex items-center justify-center shrink-0`}
     >
       <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
         <path
